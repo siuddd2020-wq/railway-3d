@@ -1,0 +1,3993 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>輕鐵風景駕駛模擬 Ultimate — 3D 鐵道與攝影</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./textures/icon-192.png" />
+  <meta name="theme-color" content="#f5b638" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <style>
+    :root {
+      --panel: rgba(13, 20, 32, 0.80);
+      --panel-solid: rgba(14, 21, 34, 0.96);
+      --border: rgba(255, 255, 255, 0.16);
+      --gold: #f5b638;
+      --gold-dark: #d28e15;
+      --green: #1f9d6c;
+      --red: #d94646;
+      --blue: #2f7de1;
+      --ink: #f4f7fb;
+      --muted: #a6b4c8;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; height: 100dvh;
+      overflow: hidden; background: #0c1420; color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang HK", "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none; -webkit-user-select: none; touch-action: manipulation;
+    }
+    #glCanvas, #rainCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block;
+    }
+    #glCanvas { z-index: 1; touch-action: none; }
+    #rainCanvas { z-index: 2; pointer-events: none; }
+
+    /* Top bars */
+    .top-wrap {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+      z-index: 20; display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 8px; flex-wrap: wrap; pointer-events: none;
+    }
+    .pill-bar {
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+      background: var(--panel); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 5px;
+      pointer-events: auto; max-width: 100%;
+    }
+    .tab-btn {
+      border: 1px solid transparent; background: rgba(255,255,255,0.06);
+      color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700;
+      padding: 6px 10px; border-radius: 10px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+      transition: background 0.14s, transform 0.08s;
+    }
+    .tab-btn:hover { background: rgba(255,255,255,0.14); }
+    .tab-btn:active { transform: scale(0.96); }
+    .tab-btn.active {
+      background: linear-gradient(180deg, #f7bf46, #dd961b);
+      color: #171e29; border-color: #ffd67a;
+    }
+    .tab-btn.ico-only { padding: 6px 9px; }
+
+    /* Top center signs */
+    .center-hud {
+      position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 48px));
+      left: 50%; transform: translateX(-50%);
+      z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 7px;
+      pointer-events: none; width: calc(100% - 24px); max-width: 420px;
+    }
+    .signs-row { display: flex; align-items: center; gap: 10px; }
+    .speed-sign {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #fff; color: #161c24; border: 4px solid #d62d2d;
+      display: grid; place-items: center; font-weight: 900; font-size: 17px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+    }
+    .signal-pill {
+      background: var(--panel); border: 1.5px solid var(--border);
+      border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 6px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+    .signal-pill.stop { border-color: #ff6b6b; color: #ffd4d4; }
+    .signal-pill.go { border-color: #5be3a9; color: #d5ffed; }
+    .signal-glyph {
+      display: inline-grid; place-items: center; width: 20px; height: 20px;
+      border-radius: 4px; background: #141921; color: #fff; font-weight: 900; font-size: 14px;
+    }
+    .signal-pill.stop .signal-glyph { color: #ffdf6b; }
+    .signal-pill.go .signal-glyph { color: #69f0ae; }
+
+    /* Station Stop Gauge */
+    .stop-gauge {
+      background: var(--panel-solid); border: 1.5px solid var(--gold);
+      border-radius: 13px; padding: 7px 12px; width: 100%; max-width: 290px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+    }
+    .stop-gauge.hidden { display: none; }
+    .sg-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; margin-bottom: 4px; }
+    .sg-dist { color: var(--gold); font-variant-numeric: tabular-nums; }
+    .sg-track {
+      position: relative; height: 10px; border-radius: 999px;
+      background: rgba(255,255,255,0.14); overflow: hidden;
+    }
+    .sg-zone {
+      position: absolute; top: 0; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 14%; background: rgba(31,157,108,0.55); border-left: 1px solid #6ef2be; border-right: 1px solid #6ef2be;
+    }
+    .sg-pin {
+      position: absolute; top: -1px; bottom: -1px; width: 4px; margin-left: -2px;
+      background: #fff; border-radius: 2px; box-shadow: 0 0 6px #fff;
+    }
+
+    /* Spotter quick buttons (anchored bottom-left above dash card so center crossing/Fuji stays clear!) */
+    .spotter-bar {
+      position: fixed; bottom: max(118px, calc(env(safe-area-inset-bottom) + 110px));
+      left: 10px;
+      z-index: 16; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start;
+      pointer-events: auto;
+      background: var(--panel); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+    }
+    .spotter-bar.hidden { display: none; }
+
+    /* Toast */
+    .toast {
+      position: fixed; top: max(162px, calc(env(safe-area-inset-top) + 152px));
+      left: 50%; transform: translateX(-50%);
+      z-index: 30; background: rgba(15, 23, 38, 0.92); color: #fff;
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 999px;
+      padding: 6px 14px; font-size: 13px; font-weight: 800;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+      max-width: 90vw; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+    }
+    .toast.show { opacity: 1; }
+
+    /* Bottom HUD */
+    .bottom-wrap {
+      position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; right: 10px;
+      z-index: 20; display: flex; justify-content: space-between; align-items: flex-end;
+      gap: 10px; flex-wrap: wrap; pointer-events: none;
+    }
+    .dash-card {
+      background: var(--panel); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px 14px; display: flex; align-items: center; gap: 14px;
+      pointer-events: auto; min-width: 240px; max-width: 100%;
+    }
+    .speed-col { text-align: center; min-width: 66px; }
+    .speed-num {
+      font-size: 32px; font-weight: 900; line-height: 1; color: var(--gold);
+      font-variant-numeric: tabular-nums;
+    }
+    .speed-unit { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+    .notch-badge {
+      margin-top: 5px; display: inline-block; font-size: 11px; font-weight: 800;
+      background: rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 999px;
+      white-space: nowrap;
+    }
+    .notch-badge.power { background: rgba(31,157,108,0.35); color: #8af5c8; }
+    .notch-badge.brake { background: rgba(217,70,70,0.35); color: #ffb3b3; }
+    .info-col { font-size: 12.5px; line-height: 1.48; min-width: 148px; }
+    .info-row { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
+    .info-station { font-weight: 900; color: #7ae5be; font-size: 13.5px; }
+    .info-score { color: var(--gold); font-weight: 800; }
+    .info-combo { color: #6ec6ff; font-weight: 800; }
+    .info-muted { color: var(--muted); font-weight: 600; }
+
+    /* Right control cluster */
+    .ctrl-wrap {
+      display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+      pointer-events: auto; max-width: 100%;
+    }
+    .ctrl-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .ctrl-btn {
+      border: 1px solid rgba(255,255,255,0.18); background: var(--panel);
+      backdrop-filter: blur(8px); color: var(--ink);
+      font: inherit; font-size: 13px; font-weight: 800;
+      padding: 8px 12px; border-radius: 12px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      transition: transform 0.08s, background 0.14s;
+    }
+    .ctrl-btn:active { transform: scale(0.95); }
+    .ctrl-btn.active { background: rgba(47,125,225,0.55); border-color: #8bc0ff; }
+    .ctrl-btn.gold { background: linear-gradient(180deg, #f7bf46, #d68e13); color: #161d28; border-color: #ffe094; }
+    .ctrl-btn.green { background: rgba(25,135,92,0.55); border-color: #5ee6ad; }
+    .ctrl-btn.red { background: rgba(185,48,48,0.58); border-color: #ff8f8f; }
+    .ctrl-btn.brake { background: rgba(175,92,32,0.52); border-color: #f3b278; }
+    .ctrl-btn.neutral { background: rgba(70,84,106,0.58); border-color: #9db0cc; }
+
+    /* Slim 2D Driver Cab Windshield Frame (never blocks center sightline) */
+    .cab-frame {
+      position: fixed; inset: 0; z-index: 3; pointer-events: none;
+    }
+    .cab-frame.hidden { display: none; }
+    .cab-pillar-l, .cab-pillar-r {
+      position: absolute; top: 0; bottom: 0; width: 22px;
+      background: linear-gradient(90deg, rgba(16,22,30,0.92), rgba(28,36,48,0.55));
+    }
+    .cab-pillar-l { left: 0; }
+    .cab-pillar-r {
+      right: 0;
+      background: linear-gradient(270deg, rgba(16,22,30,0.92), rgba(28,36,48,0.55));
+    }
+    .cab-visor {
+      position: absolute; top: 0; left: 0; right: 0; height: 18px;
+      background: linear-gradient(180deg, rgba(14,20,28,0.88), rgba(14,20,28,0.0));
+    }
+    .cab-dash {
+      position: absolute; left: 0; right: 0; bottom: 0; height: 22px;
+      background: linear-gradient(0deg, rgba(18,24,33,0.95), rgba(32,42,56,0.45), rgba(32,42,56,0));
+      border-top: 2px solid rgba(110,130,155,0.28);
+    }
+    .cab-console {
+      position: absolute; left: 50%; bottom: max(12px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      display: flex; align-items: center; gap: 14px;
+      background: rgba(12, 18, 28, 0.86); backdrop-filter: blur(8px);
+      border: 1.5px solid rgba(180, 200, 225, 0.24); border-radius: 16px;
+      padding: 8px 14px; box-shadow: 0 8px 26px rgba(0,0,0,0.52);
+    }
+    .cab-dial-wrap { width: 86px; height: 68px; position: relative; }
+    .cab-lever-box {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      font-size: 10px; font-weight: 800; color: var(--muted);
+    }
+    .cab-lever-track {
+      position: relative; width: 18px; height: 58px; border-radius: 9px;
+      background: linear-gradient(180deg, rgba(31,157,108,0.45) 0%, rgba(120,135,155,0.35) 45%, rgba(217,70,70,0.5) 100%);
+      border: 1px solid rgba(255,255,255,0.2);
+    }
+    .cab-lever-thumb {
+      position: absolute; left: -5px; width: 26px; height: 10px; border-radius: 5px;
+      background: linear-gradient(180deg, #f8fafc, #94a3b8);
+      border: 1px solid #0f172a; box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      top: 24px; transition: top 0.12s ease-out;
+    }
+    .cab-lamps { display: flex; flex-direction: column; gap: 5px; font-size: 10.5px; font-weight: 800; }
+    .cab-lamp {
+      padding: 2px 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06); color: #94a3b8; text-align: center;
+    }
+    .cab-lamp.ok { background: rgba(31,157,108,0.35); color: #7af5c4; border-color: #4be3a6; }
+    .cab-lamp.warn { background: rgba(245,182,56,0.35); color: #ffe08a; border-color: #f5b638; }
+    @media (max-width: 960px) {
+      .cab-console { display: none; }
+    }
+
+    /* Mobile & narrow viewport compact adjustments */
+    @media (max-width: 820px) {
+      .center-hud { top: max(98px, calc(env(safe-area-inset-top) + 90px)); }
+      .toast { top: max(154px, calc(env(safe-area-inset-top) + 146px)); }
+    }
+    @media (max-width: 640px) {
+      .tab-btn { font-size: 11.5px; padding: 5px 8px; }
+      .dash-card { padding: 8px 10px; gap: 10px; min-width: 0; width: 100%; justify-content: space-between; }
+      .bottom-wrap { flex-direction: column; align-items: stretch; gap: 6px; }
+      .ctrl-wrap { align-items: stretch; }
+      .ctrl-row { justify-content: stretch; }
+      .ctrl-btn { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 12px; }
+      .speed-num { font-size: 26px; }
+      .center-hud { top: max(92px, calc(env(safe-area-inset-top) + 84px)); }
+      .spotter-bar { bottom: max(188px, calc(env(safe-area-inset-bottom) + 180px)); left: 10px; right: 10px; justify-content: center; }
+      .toast { top: max(152px, calc(env(safe-area-inset-top) + 144px)); }
+      .cab-pillar-l, .cab-pillar-r { width: 10px; }
+    }
+
+    /* Modals */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 60;
+      background: rgba(5, 10, 18, 0.65); backdrop-filter: blur(4px);
+      display: flex; align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-bg.hidden { display: none; }
+    .modal {
+      width: 100%; max-width: 480px; max-height: 86dvh; overflow-y: auto;
+      background: var(--panel-solid); border: 1.5px solid var(--border);
+      border-radius: 18px; padding: 16px; box-shadow: 0 18px 46px rgba(0,0,0,0.58);
+    }
+    .modal-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border);
+    }
+    .modal-head h3 { margin: 0; font-size: 16px; color: var(--gold); }
+    .sec-label { font-size: 12px; font-weight: 800; color: var(--muted); margin: 10px 0 6px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      border: 1px solid var(--border); background: rgba(255,255,255,0.06);
+      color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700;
+      padding: 6px 10px; border-radius: 10px; cursor: pointer;
+    }
+    .chip.active { background: var(--gold); color: #161d28; border-color: #ffe094; }
+    .chip:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mission-item {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: 12px; padding: 9px 11px; margin-bottom: 7px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12.5px;
+    }
+    .mission-item.done { border-color: #3ed197; background: rgba(31,157,108,0.16); }
+    .album-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .album-card {
+      background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+      border-radius: 10px; overflow: hidden;
+    }
+    .album-card img { width: 100%; display: block; aspect-ratio: 3/2; object-fit: cover; background: #000; }
+    .album-meta { padding: 6px 8px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; gap: 4px; }
+
+    /* Photo Viewfinder Overlay */
+    .photo-ui {
+      position: fixed; inset: 0; z-index: 40; pointer-events: none;
+    }
+    .photo-ui.hidden { display: none; }
+    .photo-frame {
+      position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%);
+      border: 2px solid rgba(255,255,255,0.88);
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.46);
+      pointer-events: none;
+    }
+    .grid-line-v1, .grid-line-v2, .grid-line-h1, .grid-line-h2 {
+      position: absolute; background: rgba(255,255,255,0.34);
+    }
+    .grid-line-v1 { left: 33.33%; top: 0; bottom: 0; width: 1px; }
+    .grid-line-v2 { left: 66.66%; top: 0; bottom: 0; width: 1px; }
+    .grid-line-h1 { top: 33.33%; left: 0; right: 0; height: 1px; }
+    .grid-line-h2 { top: 66.66%; left: 0; right: 0; height: 1px; }
+    .vignette-layer {
+      position: fixed; inset: 0; pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(0,0,0,0.62) 100%);
+      opacity: 0.25;
+    }
+    .photo-top {
+      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      pointer-events: auto;
+    }
+    .photo-bottom {
+      position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; right: 10px;
+      background: var(--panel-solid); border: 1px solid var(--border); border-radius: 16px;
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+      pointer-events: auto; max-width: 720px; margin: 0 auto;
+    }
+    .shutter-btn {
+      width: 54px; height: 54px; border-radius: 50%; border: 3px solid #fff;
+      background: #e53935; cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+      flex-shrink: 0;
+    }
+    .shutter-btn:active { transform: scale(0.92); }
+    .shutter-flash {
+      position: fixed; inset: 0; background: #fff; opacity: 0; pointer-events: none;
+      z-index: 55; transition: opacity 0.18s;
+    }
+    .shutter-flash.on { opacity: 0.85; transition: none; }
+
+    /* Diagnostic error overlay (replaces silent black screen) */
+    .diag-box {
+      position: fixed; inset: 0; z-index: 90;
+      background: rgba(12, 18, 28, 0.96); display: flex; align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .diag-box.hidden { display: none; }
+    .diag-card {
+      max-width: 460px; width: 100%; background: #182334; border: 2px solid #f06262;
+      border-radius: 16px; padding: 18px; line-height: 1.55;
+    }
+    .diag-card h3 { margin: 0 0 8px; color: #ff9c9c; }
+    .diag-card pre {
+      background: #0d141f; padding: 10px; border-radius: 8px; overflow-x: auto;
+      font-size: 11.5px; color: #ffd4d4; white-space: pre-wrap; word-break: break-word;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="glCanvas"></canvas>
+  <canvas id="rainCanvas"></canvas>
+  <div class="cab-frame hidden" id="cabFrame">
+    <div class="cab-visor"></div>
+    <div class="cab-pillar-l"></div>
+    <div class="cab-pillar-r"></div>
+    <div class="cab-dash"></div>
+    <div class="cab-console" id="cabConsole">
+      <div class="cab-dial-wrap">
+        <svg viewBox="0 0 100 78" width="86" height="68">
+          <path d="M 14 66 A 40 40 0 1 1 86 66" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M 14 66 A 40 40 0 0 1 76 26" fill="none" stroke="#3ed197" stroke-width="5" stroke-linecap="round" opacity="0.65"/>
+          <path d="M 76 26 A 40 40 0 0 1 86 66" fill="none" stroke="#ef5350" stroke-width="5" stroke-linecap="round" opacity="0.72"/>
+          <g id="cabNeedle" transform="rotate(-125 50 54)">
+            <line x1="50" y1="54" x2="50" y2="18" stroke="#ff5252" stroke-width="2.8" stroke-linecap="round"/>
+            <circle cx="50" cy="54" r="4.5" fill="#f8fafc"/>
+          </g>
+          <text id="cabDialText" x="50" y="72" text-anchor="middle" fill="#f5b638" font-size="13" font-weight="900">0</text>
+        </svg>
+      </div>
+      <div class="cab-lever-box">
+        <span>P4</span>
+        <div class="cab-lever-track"><div class="cab-lever-thumb" id="cabLeverThumb"></div></div>
+        <span>EB</span>
+      </div>
+      <div class="cab-lamps">
+        <div class="cab-lamp ok" id="cabDoorLamp">戶閉</div>
+        <div class="cab-lamp ok" id="cabAtsLamp">ATS 正常</div>
+      </div>
+    </div>
+  </div>
+  <div class="shutter-flash" id="shutterFlash"></div>
+
+  <!-- Top Controls -->
+  <div class="top-wrap" id="mainTopBar">
+    <div class="pill-bar" id="viewBar">
+      <button type="button" class="tab-btn active" data-cam="chase">🎥 車外跟拍</button>
+      <button type="button" class="tab-btn" data-cam="cab">🧑‍✈️ 駕駛室</button>
+      <button type="button" class="tab-btn" data-cam="bridge" id="camBridgeBtn">🌉 兆康鐵橋</button>
+      <button type="button" class="tab-btn" data-cam="overpass" id="camOverpassBtn">🏙️ 市中心天橋</button>
+      <button type="button" class="tab-btn" data-cam="platform">🔍 月台長焦</button>
+    </div>
+    <div class="pill-bar">
+      <button type="button" class="tab-btn" id="quickRouteBtn" title="切換香港輕鐵／日本鎌倉線">🇭🇰⇄🇯🇵</button>
+      <button type="button" class="tab-btn" id="missionBtn">🏆 任務</button>
+      <button type="button" class="tab-btn" id="envBtn">🌤️ 環境</button>
+      <button type="button" class="tab-btn" id="albumBtn">🖼️ <span id="albumCount">0</span></button>
+      <button type="button" class="tab-btn ico-only" id="soundBtn" title="開關音效">🔇</button>
+    </div>
+  </div>
+
+  <!-- Center Signs & Stop Gauge -->
+  <div class="center-hud" id="centerHud">
+    <div class="signs-row">
+      <div class="speed-sign" id="limitSign">70</div>
+      <div class="signal-pill go" id="signalPill">
+        <span class="signal-glyph" id="signalGlyph">│</span>
+        <span id="signalText">前方通行</span>
+      </div>
+      <div class="signal-pill" id="radarPill" style="display:none;">
+        <span>🚆</span><span id="radarText">對頭車 120m</span>
+      </div>
+    </div>
+    <div class="stop-gauge hidden" id="stopGauge">
+      <div class="sg-top">
+        <span id="sgStation">🎯 停靠：屯門碼頭</span>
+        <span class="sg-dist" id="sgDist">距離 50.0m</span>
+      </div>
+      <div class="sg-track">
+        <div class="sg-zone"></div>
+        <div class="sg-pin" id="sgPin" style="left:10%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick spotter controls -->
+  <div class="spotter-bar hidden" id="spotterBar">
+    <button type="button" class="tab-btn" id="warpBridgeBtn">⏩ 傳送至機位前 90m</button>
+    <button type="button" class="tab-btn" id="arrangeMeetBtn">⚡ 安排雙車會車入鏡</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Bottom Driving HUD -->
+  <div class="bottom-wrap" id="mainBottomBar">
+    <div class="dash-card">
+      <div class="speed-col">
+        <div class="speed-num" id="speedNum">0</div>
+        <div class="speed-unit">km/h</div>
+        <div class="notch-badge" id="notchBadge">N 滑行</div>
+      </div>
+      <div class="info-col">
+        <div class="info-row">
+          <span class="info-station" id="nextStation">下一站：屯門碼頭</span>
+          <span class="info-muted" id="nextDist">0m</span>
+        </div>
+        <div class="info-row">
+          <span id="doorStatus" class="info-muted">車門：已關</span>
+          <span class="info-score">總分 <span id="scoreNum">0</span></span>
+        </div>
+        <div class="info-row">
+          <span id="routeBadge" class="info-muted">610 元朗</span>
+          <span class="info-combo">連擊 x<span id="comboNum">0</span></span>
+        </div>
+        <div class="info-row" style="font-size:11.5px;">
+          <span id="etaText" style="color:#8cd4ff;font-weight:700;">⏱️ 準點 +32s</span>
+          <span id="comfortText" style="color:#7ae5be;font-weight:700;">😊 舒適 100%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="ctrl-wrap">
+      <div class="ctrl-row">
+        <button type="button" class="ctrl-btn" id="hornBtn">🔔 響咹</button>
+        <button type="button" class="ctrl-btn" id="doorBtn">🚪 開門</button>
+        <button type="button" class="ctrl-btn" id="wiperBtn" style="display:none;">🧹 水撥：關</button>
+        <button type="button" class="ctrl-btn" id="autoBtn">🚆 自動</button>
+        <button type="button" class="ctrl-btn gold" id="photoBtn">📸 拍照</button>
+      </div>
+      <div class="ctrl-row">
+        <button type="button" class="ctrl-btn red" id="ebBtn">🔴 急煞</button>
+        <button type="button" class="ctrl-btn brake" id="brakeBtn">煞車 −</button>
+        <button type="button" class="ctrl-btn neutral" id="coastBtn">滑行 N</button>
+        <button type="button" class="ctrl-btn green" id="accelBtn">加速 +</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Photo Viewfinder UI -->
+  <div class="photo-ui hidden" id="photoUi">
+    <div class="vignette-layer" id="vignetteLayer"></div>
+    <div class="photo-frame" id="photoFrame">
+      <div class="grid-line-v1" id="gv1"></div>
+      <div class="grid-line-v2" id="gv2"></div>
+      <div class="grid-line-h1" id="gh1"></div>
+      <div class="grid-line-h2" id="gh2"></div>
+    </div>
+    <div class="photo-top">
+      <div class="pill-bar">
+        <button type="button" class="tab-btn" id="photoExitBtn">← 返回駕駛</button>
+        <button type="button" class="tab-btn" id="photoPauseBtn">⏸️ 定格</button>
+        <button type="button" class="tab-btn active" id="photoGridBtn">▦ 三分線</button>
+      </div>
+      <div class="pill-bar">
+        <span style="font-size:12px;font-weight:800;padding:0 6px;" id="photoInfoLabel">35mm · f/2.8 · 1/125s</span>
+      </div>
+    </div>
+    <div class="photo-bottom">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="display:flex;flex-direction:column;gap:5px;flex:1;min-width:0;">
+          <div class="chip-row" id="focalRow">
+            <button type="button" class="chip" data-mm="24">24mm</button>
+            <button type="button" class="chip active" data-mm="35">35mm</button>
+            <button type="button" class="chip" data-mm="50">50mm</button>
+            <button type="button" class="chip" data-mm="85">85mm</button>
+            <button type="button" class="chip" data-mm="135">135mm</button>
+          </div>
+          <div class="chip-row" id="aspectRow">
+            <button type="button" class="chip active" data-ar="3:2">3:2</button>
+            <button type="button" class="chip" data-ar="16:9">16:9</button>
+            <button type="button" class="chip" data-ar="1:1">1:1</button>
+            <button type="button" class="chip" data-ar="9:16">9:16</button>
+            <button type="button" class="chip" data-shutter="1/1000">1/1000s</button>
+            <button type="button" class="chip active" data-shutter="1/125">1/125s</button>
+            <button type="button" class="chip" data-shutter="1/15">1/15s 光軌</button>
+          </div>
+          <div class="chip-row" id="filterRow">
+            <button type="button" class="chip active" data-flt="none">原片</button>
+            <button type="button" class="chip" data-flt="warm">暖金負片</button>
+            <button type="button" class="chip" data-flt="teal">青綠電影</button>
+            <button type="button" class="chip" data-flt="soft">日系清透</button>
+            <button type="button" class="chip" data-flt="bw">高反差黑白</button>
+            <button type="button" class="chip" data-fstop="1.4">f/1.4</button>
+            <button type="button" class="chip active" data-fstop="2.8">f/2.8</button>
+            <button type="button" class="chip" data-fstop="8">f/8</button>
+          </div>
+        </div>
+        <button type="button" class="shutter-btn" id="shutterBtn" title="按下快門拍照"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Environment Modal -->
+  <div class="modal-bg hidden" id="envModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🌤️ 路線、天氣與列車設定</h3>
+        <button type="button" class="tab-btn" data-close="envModal">✕</button>
+      </div>
+      <div class="sec-label">🗺️ 路線切換</div>
+      <div class="chip-row" id="routeRow">
+        <button type="button" class="chip active" data-route="hk">🇭🇰 香港輕鐵屯元天線</button>
+        <button type="button" class="chip" data-route="jp">🇯🇵 鎌倉海濱電車線</button>
+      </div>
+      <div class="sec-label">🌸 季節</div>
+      <div class="chip-row" id="seasonRow">
+        <button type="button" class="chip" data-season="spring">🌸 春櫻</button>
+        <button type="button" class="chip active" data-season="summer">☀️ 夏晴</button>
+        <button type="button" class="chip" data-season="autumn">🍁 秋楓</button>
+        <button type="button" class="chip" data-season="winter">❄️ 冬雪</button>
+      </div>
+      <div class="sec-label">🌅 時段與天氣</div>
+      <div class="chip-row" id="timeRow">
+        <button type="button" class="chip active" data-time="day">☀️ 日間</button>
+        <button type="button" class="chip" data-time="dusk">🌇 黃昏</button>
+        <button type="button" class="chip" data-time="night">🌙 夜晚</button>
+        <button type="button" class="chip" id="rainToggleBtn">🌧️ 陣雨：關</button>
+      </div>
+      <div class="sec-label">🚆 編組與塗裝</div>
+      <div class="chip-row" id="consistRow">
+        <button type="button" class="chip active" data-cars="1">單卡列車</button>
+        <button type="button" class="chip" data-cars="2">雙卡拖卡</button>
+      </div>
+      <div class="chip-row" id="liveryRow" style="margin-top:6px;">
+        <button type="button" class="chip active" data-livery="classic" id="liveryClassicBtn">🧡 經典橙白</button>
+        <button type="button" class="chip" data-livery="modern">現行輕鐵</button>
+        <button type="button" class="chip" data-livery="jp">海濱復古綠</button>
+        <button type="button" class="chip" data-livery="xmas" id="liveryXmasBtn">🔒 聖誕燈飾</button>
+      </div>
+      <div class="sec-label">🧭 路線牌號</div>
+      <div class="chip-row" id="destRow">
+        <button type="button" class="chip active" data-dest="610 元朗">610 元朗</button>
+        <button type="button" class="chip" data-dest="614 屯門碼頭">614 屯門碼頭</button>
+        <button type="button" class="chip" data-dest="705 天水圍">705 天水圍</button>
+        <button type="button" class="chip" data-dest="751 友愛">751 友愛</button>
+        <button type="button" class="chip" data-dest="507 田景">507 田景</button>
+      </div>
+      <div class="sec-label">🎞️ 畫質與陰影</div>
+      <div class="chip-row" id="qualityRow">
+        <button type="button" class="chip active" data-hq="1">✨ 高畫質（即時陰影）</button>
+        <button type="button" class="chip" data-hq="0">⚡ 手機省電流暢</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mission Modal -->
+  <div class="modal-bg hidden" id="missionModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🏆 攝影與駕駛任務</h3>
+        <button type="button" class="tab-btn" data-close="missionModal">✕</button>
+      </div>
+      <div id="missionList"></div>
+      <div style="margin-top:10px;display:flex;justify-content:flex-end;gap:8px;">
+        <button type="button" class="tab-btn active" id="unlockAllBtn">🔓 一鍵解鎖全部隱藏塗裝試玩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Album Modal -->
+  <div class="modal-bg hidden" id="albumModal">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>🖼️ 行程相簿</h3>
+        <button type="button" class="tab-btn" data-close="albumModal">✕</button>
+      </div>
+      <div id="albumEmpty" style="color:var(--muted);font-size:13px;text-align:center;padding:24px 0;">
+        尚未拍攝相片，按右下角「📸 拍照」捕捉沿途風景！
+      </div>
+      <div class="album-grid" id="albumGrid"></div>
+    </div>
+  </div>
+
+  <!-- Visible Diagnostic Box if WebGL/JS fails -->
+  <div class="diag-box hidden" id="diagBox">
+    <div class="diag-card">
+      <h3>⚠️ 3D 畫面啟動遇到問題</h3>
+      <p id="diagMsg" style="font-size:13.5px;margin:0 0 10px;"></p>
+      <pre id="diagDetail"></pre>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px;">
+        <button type="button" class="tab-btn" id="diagCloseBtn">關閉提示</button>
+        <button type="button" class="tab-btn active" onclick="location.reload()">重新整理</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      /* ================= GLOBAL DIAGNOSTIC GUARD ================= */
+      function showDiag(msg, err) {
+        var box = document.getElementById("diagBox");
+        if (!box) return;
+        document.getElementById("diagMsg").textContent = msg;
+        document.getElementById("diagDetail").textContent = err ? String(err.stack || err.message || err) : "";
+        box.classList.remove("hidden");
+      }
+      window.addEventListener("error", function (ev) {
+        if (ev && ev.message) {
+          showDiag("偵測到執行錯誤，請確認網絡能載入 Three.js 或使用最新版 Chrome 開啟。", ev.error || ev.message);
+        }
+      });
+      window.addEventListener("unhandledrejection", function (ev) {
+        if (ev && ev.reason) {
+          showDiag("偵測到未處理的錯誤：", ev.reason);
+        }
+      });
+
+      /* ================= SAFE DOM HELPER ================= */
+      function $(id) { return document.getElementById(id); }
+
+      var toastTimer = null;
+      function showToast(msg, ms) {
+        var el = $("toast");
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { el.classList.remove("show"); }, ms || 2200);
+      }
+
+      /* ================= ROUTES & STATIONS ================= */
+      var TRACK_LEN = 1600;
+      var ROUTES = {
+        hk: {
+          name: "香港輕鐵屯元天線",
+          shortLabel: "🇭🇰⇄🇯🇵",
+          aiDest: "614 碼頭",
+          photoTitle: "輕鐵風景攝影",
+          destList: ["610 元朗", "614 屯門碼頭", "705 天水圍", "751 友愛", "507 田景"],
+          bridgeLabel: "🌉 兆康鐵橋",
+          overpassLabel: "🏙️ 市中心天橋",
+          stations: [
+            { name: "屯門碼頭", s: 0,    limit: 50, side: -1, desc: "海濱燈塔" },
+            { name: "市中心",   s: 320,  limit: 40, side:  1, desc: "商業天橋" },
+            { name: "兆康",     s: 660,  limit: 70, side: -1, desc: "跨河鐵橋" },
+            { name: "天水圍",   s: 1000, limit: 60, side:  1, desc: "濕地公園" },
+            { name: "元朗",     s: 1320, limit: 45, side: -1, desc: "大馬路" }
+          ],
+          crossingS: 270,
+          bridgeS: 590,
+          overpassS: 360,
+          waterY: -4.2,
+          skyDay: 0x87c6f0, skyDusk: 0xe88b5a, skyNight: 0x0e192d,
+          groundColor: 0x628c55, snowGround: 0xeaf2f7
+        },
+        jp: {
+          name: "鎌倉海濱電車線",
+          shortLabel: "🇯🇵⇄🇭🇰",
+          aiDest: "江ノ電 藤沢",
+          photoTitle: "江之電海濱攝影",
+          destList: ["江ノ電 鎌倉", "江ノ電 藤沢", "江ノ電 長谷", "江ノ電 七里ヶ浜", "江ノ電 稲村ヶ崎"],
+          bridgeLabel: "🗻 七里濱海邊",
+          overpassLabel: "🚦 踏切俯瞰",
+          stations: [
+            { name: "鎌倉高校前", s: 0,    limit: 40, side: -1, desc: "海邊平交道" },
+            { name: "七里濱",     s: 320,  limit: 55, side:  1, desc: "湘南海岸" },
+            { name: "稻村崎",     s: 660,  limit: 60, side: -1, desc: "海岬展望" },
+            { name: "長谷",       s: 1000, limit: 45, side:  1, desc: "古都寺社" },
+            { name: "鎌倉",       s: 1320, limit: 40, side: -1, desc: "老街終點" }
+          ],
+          crossingS: 250,
+          bridgeS: 580,
+          overpassS: 295,
+          waterY: -1.8,
+          skyDay: 0x76bdee, skyDusk: 0xf29368, skyNight: 0x0b172c,
+          groundColor: 0x6fa15e, snowGround: 0xe8f1f8
+        }
+      };
+
+      /* ================= APP STATE ================= */
+      var state = {
+        routeId: "hk",
+        season: "summer",
+        timeMode: "day",
+        rain: false,
+        wiperLevel: 0, // 0 off, 1 slow, 2 fast
+        cars: 1,
+        livery: "classic",
+        destText: "610 元朗",
+        unlocked: { classic: true, xmas: false },
+        camMode: "chase",
+        soundOn: false,
+        highQuality: (window.innerWidth > 720),
+        autoDrive: false,
+        paused: false,
+        // Train kinematics
+        s: 20, // arc length position (0..TRACK_LEN)
+        speedMs: 0,
+        prevSpeedMs: 0,
+        pitchSmooth: 0,
+        notch: 0, // -5=EB, -4..-1 brake, 0 coast, 1..4 power
+        doorOpen: false,
+        doorAnim: 0,
+        score: 0,
+        combo: 0,
+        etaSec: 32,
+        comfort: 100,
+        targetStIdx: 0,
+        lastStopKey: "",
+        lastCrossState: 0,
+        autoWaitTimer: 0,
+        // AI oncoming train
+        aiS: 680,
+        aiSpeedMs: 11.5,
+        aiStopTimer: 0,
+        lastMeetFlash: 0,
+        // Signal cycle ("train_go" | "cars_go" | "clearing")
+        sigPhase: "train_go",
+        sigTimer: 0,
+        sigGo: true,
+        // Chase orbit
+        orbitYaw: 0.42,
+        orbitPitch: 0.24,
+        orbitDist: 22,
+        // Photo mode
+        photoMode: false,
+        focalMm: 35,
+        fstop: 2.8,
+        aspect: "3:2",
+        shutter: "1/125",
+        filter: "none",
+        showGrid: true,
+        album: [],
+        // Missions
+        missions: {
+          perfectStop: false,
+          meetTrain: false,
+          bridgeShot: false,
+          weatherShot: false,
+          trailShot: false
+        }
+      };
+
+      var MISSIONS_DEF = [
+        { id: "perfectStop", title: "精準停車手", desc: "完成一次 PERFECT 或 GREAT 停站" },
+        { id: "meetTrain",   title: "雙車交錯瞬間", desc: "與對頭 AI 輕鐵順利會車一次" },
+        { id: "bridgeShot",  title: "鐵道迷打卡", desc: "切換到「兆康鐵橋／海邊」機位拍 1 張相" },
+        { id: "weatherShot", title: "四季光影捕捉", desc: "在陣雨、冬雪或黃昏夜晚拍 1 張相" },
+        { id: "trailShot",   title: "慢快門大師", desc: "使用 1/15s 光軌模式拍攝 1 張相" }
+      ];
+
+      /* ================= WEB AUDIO SYNTH (default MUTED) ================= */
+      var audioCtx = null;
+      var lastClackT = 0;
+      function getAudio() {
+        if (!state.soundOn) return null;
+        if (!audioCtx) {
+          var AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(function () {});
+        }
+        return audioCtx;
+      }
+      function playTone(freq, dur, vol, type, delay) {
+        var ctx = getAudio();
+        if (!ctx) return;
+        try {
+          var t = ctx.currentTime + (delay || 0);
+          var osc = ctx.createOscillator();
+          var g = ctx.createGain();
+          osc.type = type || "sine";
+          osc.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(0.0001, t);
+          g.gain.linearRampToValueAtTime(vol || 0.05, t + 0.015);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          osc.connect(g); g.connect(ctx.destination);
+          osc.start(t); osc.stop(t + dur + 0.03);
+        } catch (e) {}
+      }
+      function sfxHorn() {
+        playTone(440, 0.25, 0.06, "triangle", 0);
+        playTone(554, 0.25, 0.05, "triangle", 0.04);
+      }
+      function sfxDoor(open) {
+        if (open) {
+          playTone(660, 0.14, 0.05, "sine", 0);
+          playTone(880, 0.20, 0.05, "sine", 0.14);
+        } else {
+          playTone(720, 0.12, 0.04, "sine", 0);
+          playTone(720, 0.12, 0.04, "sine", 0.16);
+          playTone(540, 0.18, 0.04, "sine", 0.32);
+        }
+      }
+      function sfxShutter() {
+        playTone(1200, 0.04, 0.06, "square", 0);
+        playTone(280, 0.06, 0.05, "triangle", 0.04);
+      }
+      function sfxPerfect() {
+        [523, 659, 784, 1046].forEach(function (f, i) { playTone(f, 0.18, 0.06, "triangle", i * 0.08); });
+      }
+      function sfxMeet() {
+        playTone(240, 0.24, 0.03, "sawtooth", 0);
+        playTone(170, 0.28, 0.025, "sawtooth", 0.14);
+      }
+      function sfxClack() {
+        playTone(115, 0.045, 0.025, "triangle", 0);
+        playTone(95, 0.045, 0.02, "triangle", 0.09);
+      }
+      var motorOsc = null, motorGain = null;
+      function updateMotorSound() {
+        if (!state.soundOn || state.paused || state.speedMs < 0.35) {
+          if (motorGain && audioCtx) {
+            try { motorGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.08); } catch (e) {}
+          }
+          return;
+        }
+        var ctx = getAudio();
+        if (!ctx) return;
+        try {
+          if (!motorOsc) {
+            motorOsc = ctx.createOscillator();
+            motorGain = ctx.createGain();
+            motorOsc.type = "triangle";
+            motorGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+            motorOsc.connect(motorGain);
+            motorGain.connect(ctx.destination);
+            motorOsc.start();
+          }
+          var baseHz = state.routeId === "jp" ? 68 : 96;
+          var targetHz = baseHz + state.speedMs * (state.routeId === "jp" ? 9.5 : 13.5);
+          var targetVol = Math.min(0.016, 0.004 + state.speedMs * 0.0008);
+          motorOsc.frequency.setTargetAtTime(targetHz, ctx.currentTime, 0.08);
+          motorGain.gain.setTargetAtTime(targetVol, ctx.currentTime, 0.12);
+        } catch (e) {}
+      }
+
+      /* ================= ROUTE BGM & STATION ANNOUNCEMENTS ================= */
+      var BGM_SRC = {
+        hk: "./audio/hk_lrt_bgm.mp3",
+        jp: "./audio/jp_enoden_bgm.mp3"
+      };
+      var ANNOUNCE_LINES = {
+        hk: {
+          "屯門碼頭": "下一站，屯門碼頭。請留意月台空隙。",
+          "市中心": "下一站，市中心。前方設有平交道，請小心駕駛。",
+          "兆康": "下一站，兆康。即將駛過跨河鐵橋。",
+          "天水圍": "下一站，天水圍。",
+          "元朗": "下一站，元朗。"
+        },
+        jp: {
+          "鎌倉高校前": "次は、鎌倉高校前です。",
+          "七里濱": "次は、七里ヶ浜です。",
+          "稻村崎": "次は、稲村ヶ崎です。",
+          "長谷": "次は、長谷です。",
+          "鎌倉": "次は、終点・鎌倉です。"
+        }
+      };
+      var bgmAudio = null;
+      var currentBgmRoute = "";
+
+      function stopAnnouncement() {
+        try {
+          if (window.speechSynthesis) window.speechSynthesis.cancel();
+        } catch (e) {}
+      }
+
+      function speakStation(stationName) {
+        if (!state.soundOn || !window.speechSynthesis || typeof SpeechSynthesisUtterance === "undefined") return;
+        var dict = ANNOUNCE_LINES[state.routeId];
+        var line = dict && dict[stationName];
+        if (!line) return;
+        try {
+          var targetLang = state.routeId === "jp" ? "ja-JP" : "zh-HK";
+          var voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+          var hasVoice = !voices.length || voices.some(function (v) {
+            return v.lang && v.lang.toLowerCase().indexOf(state.routeId === "jp" ? "ja" : "zh") === 0;
+          });
+          if (!hasVoice) return;
+          window.speechSynthesis.cancel();
+          var u = new SpeechSynthesisUtterance(line);
+          u.lang = targetLang;
+          u.rate = 0.96;
+          u.volume = 0.85;
+          window.speechSynthesis.speak(u);
+        } catch (e) {}
+      }
+
+      function syncBgm() {
+        if (!state.soundOn) {
+          if (bgmAudio) bgmAudio.pause();
+          stopAnnouncement();
+          return;
+        }
+        var targetSrc = BGM_SRC[state.routeId];
+        if (!targetSrc) return;
+        if (!bgmAudio) {
+          bgmAudio = new Audio();
+          bgmAudio.loop = true;
+          bgmAudio.preload = "none";
+          bgmAudio.volume = 0.30;
+          bgmAudio.addEventListener("error", function () {
+            if (window.console) console.warn("BGM load skipped:", bgmAudio.src);
+          });
+        }
+        if (currentBgmRoute !== state.routeId) {
+          bgmAudio.pause();
+          bgmAudio.src = targetSrc;
+          bgmAudio.currentTime = 0;
+          currentBgmRoute = state.routeId;
+        }
+        var p = bgmAudio.play();
+        if (p && typeof p.catch === "function") {
+          p.catch(function (err) {
+            if (window.console) console.warn("BGM autoplay blocked:", err);
+          });
+        }
+      }
+
+      document.addEventListener("visibilitychange", function () {
+        if (!bgmAudio) return;
+        if (document.hidden) {
+          bgmAudio.pause();
+          stopAnnouncement();
+        } else if (state.soundOn) {
+          syncBgm();
+        }
+      });
+
+      /* ================= TRACK GEOMETRY (CLOSED OVAL) ================= */
+      var trackCurve = null;
+      function buildTrackCurve() {
+        var pts = [];
+        var rx = 250, rz = 175;
+        var count = 64;
+        for (var i = 0; i < count; i++) {
+          var a = (i / count) * Math.PI * 2;
+          var x = Math.cos(a) * rx + Math.sin(a * 2) * 18;
+          var z = Math.sin(a) * rz + Math.cos(a * 3) * 12;
+          var sApprox = (i / count) * TRACK_LEN;
+          // Gentle bridge elevation near s ~ 560..720 on HK route
+          var y = 0;
+          var dBridge = Math.abs(((sApprox - 630 + TRACK_LEN * 1.5) % TRACK_LEN) - TRACK_LEN * 0.5);
+          if (state.routeId === "hk" && dBridge < 95) {
+            y = Math.cos((dBridge / 95) * (Math.PI / 2)) * 3.2;
+          }
+          pts.push(new THREE.Vector3(x, y, z));
+        }
+        trackCurve = new THREE.CatmullRomCurve3(pts, true, "centripetal");
+      }
+
+      function wrapS(val) {
+        var m = val % TRACK_LEN;
+        return m < 0 ? m + TRACK_LEN : m;
+      }
+      function forwardDist(fromS, toS) {
+        var d = (toS - fromS) % TRACK_LEN;
+        if (d < 0) d += TRACK_LEN;
+        return d;
+      }
+      function signedDelta(fromS, toS) {
+        var d = (toS - fromS + TRACK_LEN * 1.5) % TRACK_LEN - TRACK_LEN * 0.5;
+        return d;
+      }
+      function sampleTrack(sVal, laneOffset) {
+        var t = wrapS(sVal) / TRACK_LEN;
+        var pos = trackCurve.getPointAt(t);
+        var tan = trackCurve.getTangentAt(t).normalize();
+        var right = new THREE.Vector3(-tan.z, 0, tan.x).normalize();
+        if (laneOffset) {
+          pos = pos.clone().addScaledVector(right, laneOffset);
+        }
+        return { pos: pos, tan: tan, right: right };
+      }
+
+      /* ================= THREE.JS VARIABLES (ALL PRE-INITIALIZED!) ================= */
+      var renderer = null, scene = null, camera = null;
+      var hemiLight = null, sunLight = null, fillLight = null;
+      var skyDome = null, skyDomeMat = null, pmremGen = null, envRT = null;
+      var routeGroup = null;
+      var groundMat = null, groundTex = null, sandTex = null, shadowBlobTex = null;
+      var waterMat = null, waterBumpTex = null, shoreFoamMesh = null;
+      var fumiArms = [], fumiLamps = [];
+      var stationPassengers = [], coastalCars = [], seagulls = [], trainDoorGlows = [];
+      var landmarkAnchors = { fuji: null, torii: null, enoshima: null };
+      var treeLeavesMats = [];
+      var stationLampMats = [];
+      var signalGlyphMesh = null, signalStopMat = null, signalGoMat = null;
+      var roadCars = [];
+      var playerCar1 = null, playerCar2 = null, aiTrain = null;
+      var playerLights = [], xmasLights = [];
+      var ledCanvas = null, ledCtx = null, ledTex = null;
+      var aiLedCanvas = null, aiLedCtx = null, aiLedTex = null;
+      var glbTemplates = { hk_lrt: null, jp_enoden: null, gantry: null, fumikiri: null, torii: null, tree: null };
+      var hkCar1Group = null, hkCar2Group = null, hkAiGroup = null;
+      var jpCar1Group = null, jpAiGroup = null;
+      var glbLoadedFlag = { trains: false, props: false };
+      var sceneTex = {
+        ballast: null, platform: null, asphalt: null, hkFacade: null, hkFacadeEmissive: null,
+        jpHouseWall: null, jpRoofTile: null, jpSeawall: null, jpWoodPlank: null
+      };
+
+      // IMPORTANT: Weather object declared with explicit nulls BEFORE initThree()
+      var weather = {
+        spring: null,
+        autumn: null,
+        winter: null,
+        rain: null
+      };
+      var weatherData = {};
+
+      /* ================= PROCEDURAL TEXTURES ================= */
+      function makeLedTexture() {
+        ledCanvas = document.createElement("canvas");
+        ledCanvas.width = 256; ledCanvas.height = 64;
+        ledCtx = ledCanvas.getContext("2d");
+        ledTex = new THREE.CanvasTexture(ledCanvas);
+        drawLedText(state.destText);
+        return ledTex;
+      }
+      function drawLedText(txt) {
+        if (!ledCtx || !ledTex) return;
+        ledCtx.fillStyle = "#0e1218";
+        ledCtx.fillRect(0, 0, 256, 64);
+        ledCtx.fillStyle = state.routeId === "jp" ? "#6df0a8" : "#ffb830";
+        ledCtx.font = "bold 30px sans-serif";
+        ledCtx.textAlign = "center";
+        ledCtx.textBaseline = "middle";
+        ledCtx.fillText(txt || ROUTES[state.routeId].destList[0], 128, 33);
+        ledTex.needsUpdate = true;
+      }
+
+      function makeAiLedTexture() {
+        aiLedCanvas = document.createElement("canvas");
+        aiLedCanvas.width = 256; aiLedCanvas.height = 64;
+        aiLedCtx = aiLedCanvas.getContext("2d");
+        aiLedTex = new THREE.CanvasTexture(aiLedCanvas);
+        drawAiLedText(ROUTES[state.routeId].aiDest);
+        return aiLedTex;
+      }
+      function drawAiLedText(txt) {
+        if (!aiLedCtx || !aiLedTex) return;
+        aiLedCtx.fillStyle = "#0e1218";
+        aiLedCtx.fillRect(0, 0, 256, 64);
+        aiLedCtx.fillStyle = state.routeId === "jp" ? "#6df0a8" : "#ffbe3b";
+        aiLedCtx.font = "bold 30px sans-serif";
+        aiLedCtx.textAlign = "center";
+        aiLedCtx.textBaseline = "middle";
+        aiLedCtx.fillText(txt || "614 碼頭", 128, 33);
+        aiLedTex.needsUpdate = true;
+      }
+
+      function renderDestButtons() {
+        var row = $("destRow");
+        if (!row) return;
+        var list = ROUTES[state.routeId].destList;
+        if (list.indexOf(state.destText) === -1) state.destText = list[0];
+        row.innerHTML = "";
+        list.forEach(function (label) {
+          var b = document.createElement("button");
+          b.type = "button";
+          b.className = "chip" + (label === state.destText ? " active" : "");
+          b.dataset.dest = label;
+          b.textContent = label;
+          b.addEventListener("click", function () {
+            row.querySelectorAll(".chip").forEach(function (x) { x.classList.remove("active"); });
+            b.classList.add("active");
+            state.destText = label;
+            drawLedText(state.destText);
+            updateHud();
+          });
+          row.appendChild(b);
+        });
+        drawLedText(state.destText);
+        drawAiLedText(ROUTES[state.routeId].aiDest);
+      }
+
+      function makeSignTexture(text, bg, fg) {
+        var c = document.createElement("canvas");
+        c.width = 256; c.height = 64;
+        var g = c.getContext("2d");
+        g.fillStyle = bg || "#233b5d";
+        g.fillRect(0, 0, 256, 64);
+        g.strokeStyle = "#f5b638";
+        g.lineWidth = 4;
+        g.strokeRect(3, 3, 250, 58);
+        g.fillStyle = fg || "#ffffff";
+        g.font = "bold 30px sans-serif";
+        g.textAlign = "center";
+        g.textBaseline = "middle";
+        g.fillText(text, 128, 33);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeBuildingTexture(baseHex, litWindows) {
+        var c = document.createElement("canvas");
+        c.width = 128; c.height = 256;
+        var g = c.getContext("2d");
+        g.fillStyle = baseHex;
+        g.fillRect(0, 0, 128, 256);
+        // Subtle floor cornice lines
+        for (var fy = 0; fy < 256; fy += 32) {
+          g.fillStyle = "rgba(0,0,0,0.08)";
+          g.fillRect(0, fy, 128, 2);
+        }
+        // Windows grid
+        for (var row = 0; row < 8; row++) {
+          for (var col = 0; col < 4; col++) {
+            var wx = 12 + col * 28;
+            var wy = 8 + row * 32;
+            var isLit = litWindows && ((row * 7 + col * 13) % 3 !== 0);
+            g.fillStyle = isLit ? "#ffe8a3" : ((row + col) % 4 === 0 ? "#4e6d8c" : "#324961");
+            g.fillRect(wx, wy, 18, 17);
+            g.fillStyle = "rgba(255,255,255,0.16)";
+            g.fillRect(wx, wy, 18, 4);
+          }
+        }
+        var tex = new THREE.CanvasTexture(c);
+        return tex;
+      }
+
+      function syncTargetStation() {
+        var rt = ROUTES[state.routeId];
+        if (!rt || !rt.stations.length) return;
+        var bestIdx = 0, bestDist = Infinity;
+        for (var i = 0; i < rt.stations.length; i++) {
+          var d = forwardDist(state.s, rt.stations[i].s);
+          if (d < bestDist) { bestDist = d; bestIdx = i; }
+        }
+        state.targetStIdx = bestIdx;
+      }
+
+      var bldgMaterials = [];
+
+      function makeSignalTex(glyph, color) {
+        var c = document.createElement("canvas");
+        c.width = 64; c.height = 64;
+        var g = c.getContext("2d");
+        g.fillStyle = "#11161d";
+        g.fillRect(0, 0, 64, 64);
+        g.fillStyle = color;
+        g.fillRect(10, 10, 44, 10);
+        if (glyph === "│") {
+          g.fillRect(27, 10, 10, 44);
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      /* ================= BUILD WEATHER PARTICLES (SAFE & LIGHTWEIGHT) ================= */
+      function buildWeatherParticles() {
+        var specs = [
+          { key: "spring", count: 220, color: 0xffa6c9, size: 0.9, spread: 130, speedY: 3.5 },
+          { key: "autumn", count: 180, color: 0xe67e22, size: 0.85, spread: 130, speedY: 4.0 },
+          { key: "winter", count: 260, color: 0xffffff, size: 0.78, spread: 130, speedY: 5.5 },
+          { key: "rain",   count: 340, color: 0xb7d9f7, size: 0.42, spread: 110, speedY: 34.0 }
+        ];
+        specs.forEach(function (sp) {
+          var geo = new THREE.BufferGeometry();
+          var pos = new Float32Array(sp.count * 3);
+          for (var i = 0; i < sp.count; i++) {
+            pos[i * 3]     = (Math.random() - 0.5) * sp.spread;
+            pos[i * 3 + 1] = Math.random() * 44;
+            pos[i * 3 + 2] = (Math.random() - 0.5) * sp.spread;
+          }
+          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+          var mat = new THREE.PointsMaterial({
+            color: sp.color,
+            size: sp.size,
+            transparent: true,
+            opacity: sp.key === "rain" ? 0.65 : 0.92,
+            depthWrite: false
+          });
+          var pts = new THREE.Points(geo, mat);
+          pts.visible = false;
+          pts.frustumCulled = false;
+          scene.add(pts);
+          weather[sp.key] = pts;
+          weatherData[sp.key] = sp;
+        });
+      }
+
+      /* ================= SAFE applySeason() (ZERO undefined.visible!) ================= */
+      function applySeason() {
+        if (!scene) return;
+        var rt = ROUTES[state.routeId];
+        if (!rt) return;
+
+        // Safe null-checked particle visibility updates
+        if (weather) {
+          if (weather.spring) weather.spring.visible = (state.season === "spring");
+          if (weather.autumn) weather.autumn.visible = (state.season === "autumn");
+          if (weather.winter) weather.winter.visible = (state.season === "winter");
+          if (weather.rain)   weather.rain.visible   = !!state.rain;
+        }
+
+        // Ground & foliage color update
+        if (groundMat) {
+          var gColor = state.season === "winter" ? rt.snowGround :
+                       state.season === "autumn" ? 0x8b7e48 : rt.groundColor;
+          groundMat.color.setHex(gColor);
+        }
+        var leafColor = state.season === "spring" ? 0xf7a1c4 :
+                        state.season === "autumn" ? 0xd96b27 :
+                        state.season === "winter" ? 0xe5eff6 : 0x3b8c4e;
+        for (var i = 0; i < treeLeavesMats.length; i++) {
+          if (treeLeavesMats[i]) treeLeavesMats[i].color.setHex(leafColor);
+        }
+
+        applyTimeLighting();
+      }
+
+      function makeGroundTexture() {
+        var c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        var g = c.getContext("2d");
+        g.fillStyle = "#b8bfa8";
+        g.fillRect(0, 0, 256, 256);
+        for (var i = 0; i < 4200; i++) {
+          var x = (i * 73) % 256, y = (i * 137 + Math.floor(i / 256) * 29) % 256;
+          var shade = 152 + ((i * 31) % 62);
+          g.fillStyle = "rgba(" + (shade - 8) + "," + shade + "," + (shade - 22) + ",0.32)";
+          g.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 2) % 3));
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(95, 95);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeSandTexture() {
+        var c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        var g = c.getContext("2d");
+        g.fillStyle = "#e3d1a8";
+        g.fillRect(0, 0, 256, 256);
+        for (var i = 0; i < 3600; i++) {
+          var x = (i * 59) % 256, y = (i * 113 + Math.floor(i / 256) * 19) % 256;
+          g.fillStyle = (i % 2 === 0) ? "rgba(255,248,225,0.28)" : "rgba(175,152,110,0.24)";
+          g.fillRect(x, y, 2, 2);
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(90, 2);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      function makeContactShadowBlob() {
+        var c = document.createElement("canvas");
+        c.width = 128; c.height = 128;
+        var g = c.getContext("2d");
+        var grad = g.createRadialGradient(64, 64, 10, 64, 64, 62);
+        grad.addColorStop(0, "rgba(0,0,0,0.52)");
+        grad.addColorStop(0.62, "rgba(0,0,0,0.26)");
+        grad.addColorStop(1, "rgba(0,0,0,0.0)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 128, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function makeSkyTexture(mode, isRain) {
+        var c = document.createElement("canvas");
+        c.width = 512; c.height = 256;
+        var g = c.getContext("2d");
+        var grad = g.createLinearGradient(0, 0, 0, 256);
+        if (mode === "night") {
+          grad.addColorStop(0.0, "#050b16");
+          grad.addColorStop(0.45, "#0d1b33");
+          grad.addColorStop(0.55, "#192d4a");
+          grad.addColorStop(1.0, "#0d1828");
+        } else if (mode === "dusk") {
+          grad.addColorStop(0.0, "#355582");
+          grad.addColorStop(0.32, "#7f7fa1");
+          grad.addColorStop(0.48, "#e89262");
+          grad.addColorStop(0.56, "#f7c288");
+          grad.addColorStop(1.0, "#6d5852");
+        } else if (isRain) {
+          grad.addColorStop(0.0, "#4c6278");
+          grad.addColorStop(0.46, "#7b8f9f");
+          grad.addColorStop(0.56, "#9aa9b5");
+          grad.addColorStop(1.0, "#5e6a73");
+        } else {
+          grad.addColorStop(0.0, "#4b8bc7");
+          grad.addColorStop(0.36, "#8fc0e8");
+          grad.addColorStop(0.50, "#dceaf5");
+          grad.addColorStop(0.58, "#e6eef2");
+          grad.addColorStop(1.0, "#8ea1a8");
+        }
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 512, 256);
+        // Subtle soft wispy clouds (day/dusk) or stars (night)
+        if (mode === "night") {
+          g.fillStyle = "rgba(255,252,235,0.72)";
+          for (var si = 0; si < 95; si++) {
+            var sx = (si * 97 + 13) % 512;
+            var sy = (si * 43 + 7) % 108;
+            g.fillRect(sx, sy, (si % 3 === 0) ? 2 : 1, (si % 3 === 0) ? 2 : 1);
+          }
+        } else {
+          var cCol = mode === "dusk" ? "rgba(255,212,175,0.20)" : "rgba(255,255,255,0.22)";
+          g.fillStyle = cCol;
+          for (var ci = 0; ci < 22; ci++) {
+            var cx = (ci * 79) % 512;
+            var cy = 36 + (ci * 23) % 72;
+            g.beginPath();
+            g.ellipse(cx, cy, 34 + (ci % 4) * 14, 7 + (ci % 3) * 4, 0, 0, Math.PI * 2);
+            g.fill();
+          }
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
+      }
+
+      var lastSkyKey = "";
+      function updateSkyAndEnv() {
+        if (!scene || !renderer) return;
+        var skyKey = state.timeMode + "_" + (state.rain ? "1" : "0");
+        if (skyKey === lastSkyKey && skyDome) return;
+        lastSkyKey = skyKey;
+        var sTex = makeSkyTexture(state.timeMode, state.rain);
+        if (!skyDome) {
+          skyDomeMat = new THREE.MeshBasicMaterial({ map: sTex, side: THREE.BackSide, fog: false, depthWrite: false });
+          skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), skyDomeMat);
+          skyDome.frustumCulled = false;
+          scene.add(skyDome);
+        } else {
+          if (skyDomeMat.map) skyDomeMat.map.dispose();
+          skyDomeMat.map = sTex;
+          skyDomeMat.needsUpdate = true;
+        }
+        // Lightweight PMREM sky reflection for glass, steel rails, and corrugated skirts
+        try {
+          if (!pmremGen && typeof THREE.PMREMGenerator === "function") {
+            pmremGen = new THREE.PMREMGenerator(renderer);
+            pmremGen.compileEquirectangularShader();
+          }
+          if (pmremGen) {
+            var envScene = new THREE.Scene();
+            envScene.add(new THREE.Mesh(new THREE.SphereGeometry(40, 12, 8), new THREE.MeshBasicMaterial({ map: sTex, side: THREE.BackSide })));
+            var nextRT = pmremGen.fromScene(envScene, 0.04);
+            if (envRT) envRT.dispose();
+            envRT = nextRT;
+            scene.environment = envRT.texture;
+          }
+        } catch (e) {}
+      }
+
+      function applyQuality() {
+        if (!renderer || !sunLight) return;
+        renderer.shadowMap.enabled = !!state.highQuality;
+        sunLight.castShadow = !!state.highQuality;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.75 : 1.25));
+        document.querySelectorAll("#qualityRow .chip").forEach(function (x) {
+          x.classList.toggle("active", (x.dataset.hq === "1") === !!state.highQuality);
+        });
+      }
+
+      function makeWaterBumpTexture() {
+        var c = document.createElement("canvas");
+        c.width = 256; c.height = 256;
+        var g = c.getContext("2d");
+        g.fillStyle = "#808080";
+        g.fillRect(0, 0, 256, 256);
+        for (var y = 0; y < 256; y += 2) {
+          for (var x = 0; x < 256; x += 4) {
+            var v = Math.sin(x * 0.098 + Math.sin(y * 0.049) * 2.2) * 0.5 +
+                    Math.cos(y * 0.147 - x * 0.049) * 0.35 +
+                    Math.sin((x + y) * 0.073) * 0.15;
+            var b = Math.max(0, Math.min(255, Math.round(128 + v * 92)));
+            g.fillStyle = "rgb(" + b + "," + b + "," + b + ")";
+            g.fillRect(x, y, 4, 2);
+          }
+        }
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(22, 18);
+        return tex;
+      }
+
+      function cloneTiledTex(baseTex, rx, ry, isColor) {
+        if (!baseTex) return null;
+        var t = baseTex.clone();
+        t.wrapS = THREE.MirroredRepeatWrapping;
+        t.wrapT = THREE.MirroredRepeatWrapping;
+        t.repeat.set(rx, ry);
+        if (isColor) t.encoding = THREE.sRGBEncoding;
+        t.needsUpdate = true;
+        return t;
+      }
+
+      function loadSceneTextures() {
+        if (typeof THREE.TextureLoader !== "function") return;
+        var loader = new THREE.TextureLoader();
+        var maxAniso = renderer ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
+        var files = [
+          { key: "ballast",          url: "./textures/ballast.jpg",            color: true },
+          { key: "platform",         url: "./textures/platform.jpg",           color: true },
+          { key: "asphalt",          url: "./textures/asphalt.jpg",            color: true },
+          { key: "hkFacade",         url: "./textures/hk_facade.jpg",          color: true },
+          { key: "hkFacadeEmissive", url: "./textures/hk_facade_emissive.jpg", color: false },
+          { key: "jpHouseWall",      url: "./textures/jp_house_wall.jpg",      color: true },
+          { key: "jpRoofTile",       url: "./textures/jp_roof_tile.jpg",       color: true },
+          { key: "jpSeawall",        url: "./textures/jp_seawall.jpg",         color: true },
+          { key: "jpWoodPlank",      url: "./textures/jp_wood_plank.jpg",      color: true }
+        ];
+        var loaded = 0;
+        var rebuildQueued = false;
+        function scheduleRebuild() {
+          if (rebuildQueued) return;
+          rebuildQueued = true;
+          setTimeout(function () {
+            rebuildQueued = false;
+            if (scene) buildRouteWorld();
+          }, 120);
+        }
+        files.forEach(function (f) {
+          loader.load(
+            f.url,
+            function (tex) {
+              tex.wrapS = THREE.MirroredRepeatWrapping;
+              tex.wrapT = THREE.MirroredRepeatWrapping;
+              tex.anisotropy = maxAniso;
+              if (f.color) tex.encoding = THREE.sRGBEncoding;
+              sceneTex[f.key] = tex;
+              loaded++;
+              scheduleRebuild();
+            },
+            undefined,
+            function (err) {
+              console.warn("Texture fallback active for " + f.url + ":", err && err.message ? err.message : err);
+            }
+          );
+        });
+      }
+
+      function applyTimeLighting() {
+        if (!scene) return;
+        var rt = ROUTES[state.routeId];
+        var skyHex = state.timeMode === "dusk" ? rt.skyDusk :
+                     state.timeMode === "night" ? rt.skyNight : rt.skyDay;
+        if (state.rain && state.timeMode === "day") skyHex = 0x5c7288;
+        scene.background = new THREE.Color(skyHex);
+        scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0044 : (state.timeMode === "night" ? 0.0032 : 0.00145));
+        updateSkyAndEnv();
+
+        if (renderer) {
+          renderer.toneMappingExposure = state.timeMode === "night" ? 0.94 : (state.timeMode === "dusk" ? 0.98 : 1.02);
+        }
+        if (hemiLight) {
+          hemiLight.color.setHex(state.timeMode === "night" ? 0x3b5882 : (state.timeMode === "dusk" ? 0xffcaa0 : 0xf4f8ff));
+          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x16202e : (state.timeMode === "dusk" ? 0x4d434d : 0x6b706c));
+          hemiLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 0.68 : 0.88);
+        }
+        if (sunLight) {
+          sunLight.intensity = state.timeMode === "night" ? 0.36 : (state.timeMode === "dusk" ? 1.08 : 1.16);
+          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff9f59 : (state.timeMode === "night" ? 0x86b2f0 : 0xfff5e4));
+          sunLight.position.set(
+            state.timeMode === "dusk" ? -180 : 125,
+            state.timeMode === "dusk" ? 68 : (state.timeMode === "night" ? 95 : 165),
+            state.timeMode === "dusk" ? 120 : 95
+          );
+        }
+        if (fillLight) {
+          fillLight.intensity = state.timeMode === "night" ? 0.24 : (state.timeMode === "dusk" ? 0.46 : 0.40);
+          fillLight.color.setHex(state.timeMode === "dusk" ? 0x7c97c9 : (state.timeMode === "night" ? 0x2a456e : 0xd8ecff));
+          fillLight.position.set(-110, 85, -100);
+        }
+        if (waterMat) {
+          waterMat.color.setHex(
+            state.timeMode === "night" ? 0x0f2740 :
+            (state.timeMode === "dusk" ? 0x2c6082 : (state.routeId === "jp" ? 0x1f82ba : 0x2a799e))
+          );
+          waterMat.roughness = state.timeMode === "dusk" ? 0.14 : 0.20;
+        }
+        var isDark = (state.timeMode === "night" || state.timeMode === "dusk");
+        for (var i = 0; i < stationLampMats.length; i++) {
+          if (stationLampMats[i]) {
+            stationLampMats[i].emissiveIntensity = state.timeMode === "night" ? 2.2 : (state.timeMode === "dusk" ? 1.4 : 0.12);
+          }
+        }
+        for (var j = 0; j < playerLights.length; j++) {
+          if (playerLights[j]) playerLights[j].visible = isDark || state.rain;
+        }
+        for (var b = 0; b < bldgMaterials.length; b++) {
+          var bm = bldgMaterials[b];
+          if (bm && bm.userData) {
+            if (bm.userData.isFacadeEmissive) {
+              bm.emissiveIntensity = state.timeMode === "night" ? 1.35 : (state.timeMode === "dusk" ? 0.62 : 0.0);
+            } else if (bm.userData.isJpWall) {
+              bm.emissiveIntensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.14 : 0.0);
+            } else {
+              var nextMap = isDark ? bm.userData.nightMap : bm.userData.dayMap;
+              if (bm.map !== nextMap) {
+                bm.map = nextMap;
+                bm.needsUpdate = true;
+              }
+            }
+          }
+        }
+        for (var k = 0; k < xmasLights.length; k++) {
+          if (xmasLights[k]) xmasLights[k].visible = (state.livery === "xmas");
+        }
+        var wb = $("wiperBtn");
+        if (wb) wb.style.display = (state.rain && state.camMode === "cab") ? "inline-flex" : "none";
+      }
+
+      /* ================= BUILD TRAIN CAR ================= */
+      function buildTrainCar(isFront, isAi) {
+        var g = new THREE.Group();
+        var bodyMat = new THREE.MeshLambertMaterial({ color: 0xf4f6f9 });
+        var stripeMat = new THREE.MeshLambertMaterial({ color: 0x0f4d92 });
+        var skirtMat = new THREE.MeshLambertMaterial({ color: 0xe6841c });
+        var roofMat = new THREE.MeshLambertMaterial({ color: 0x4b5563 });
+        var glassMat = new THREE.MeshLambertMaterial({ color: 0x26384d, emissive: 0x20354a, emissiveIntensity: 0.35 });
+
+        var main = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.35, 11.4), bodyMat);
+        main.position.y = 1.65;
+        g.add(main);
+
+        var stripe = new THREE.Mesh(new THREE.BoxGeometry(2.70, 0.42, 11.46), stripeMat);
+        stripe.position.y = 1.05;
+        g.add(stripe);
+
+        var skirt = new THREE.Mesh(new THREE.BoxGeometry(2.72, 0.50, 11.50), skirtMat);
+        skirt.position.y = 0.55;
+        g.add(skirt);
+
+        var roof = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.25, 10.6), roofMat);
+        roof.position.y = 2.95;
+        g.add(roof);
+
+        // Windows both sides
+        var winGeo = new THREE.BoxGeometry(2.71, 0.92, 1.55);
+        [-3.8, -1.3, 1.3, 3.8].forEach(function (wz) {
+          var w = new THREE.Mesh(winGeo, glassMat);
+          w.position.set(0, 1.92, wz);
+          g.add(w);
+        });
+
+        // Front windshield & LED destination sign
+        var fw = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.05, 0.14), glassMat);
+        fw.position.set(0, 1.95, 5.72);
+        g.add(fw);
+
+        var ledMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.75, 0.42),
+          new THREE.MeshBasicMaterial({ map: isAi ? (aiLedTex || makeAiLedTexture()) : (ledTex || makeLedTexture()) })
+        );
+        ledMesh.position.set(0, 2.66, 5.74);
+        g.add(ledMesh);
+
+        // Rear windshield
+        var rw = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.95, 0.14), glassMat);
+        rw.position.set(0, 1.95, -5.72);
+        g.add(rw);
+
+        // Bogies / wheels
+        var wheelMat = new THREE.MeshLambertMaterial({ color: 0x1b2028 });
+        [-3.4, 3.4].forEach(function (bz) {
+          var bog = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.42, 2.1), wheelMat);
+          bog.position.set(0, 0.25, bz);
+          g.add(bog);
+        });
+
+        // Pantograph
+        var panto = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.95, 1.1), roofMat);
+        panto.position.set(0, 3.45, -1.6);
+        g.add(panto);
+        var pBar = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.08, 0.14), roofMat);
+        pBar.position.set(0, 3.92, -1.6);
+        g.add(pBar);
+
+        // Headlights & Taillights
+        var hlMat = new THREE.MeshBasicMaterial({ color: 0xfff5c0 });
+        var tlMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+        [-0.85, 0.85].forEach(function (lx) {
+          var hl = new THREE.Mesh(new THREE.CircleGeometry(0.18, 12), hlMat);
+          hl.position.set(lx, 0.95, 5.76);
+          g.add(hl);
+          var tl = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), tlMat);
+          tl.position.set(lx, 0.95, -5.76);
+          tl.rotation.y = Math.PI;
+          g.add(tl);
+        });
+
+        if (isFront && !isAi) {
+          // Subtle headlight beam cone for dusk/night
+          var beamMat = new THREE.MeshBasicMaterial({
+            color: 0xfff4c2, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide
+          });
+          var beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 26, 12, 1, true), beamMat);
+          beam.rotation.x = -Math.PI / 2;
+          beam.position.set(0, 0.85, 18.7);
+          beam.visible = false;
+          g.add(beam);
+          playerLights.push(beam);
+        }
+
+        // Xmas roof fairy lights (shown only for xmas livery)
+        var xCols = [0xff4d4d, 0xffd166, 0x06d6a0, 0x4cc9f0];
+        for (var xi = -4.5; xi <= 4.5; xi += 1.5) {
+          [-1.18, 1.18].forEach(function (xs) {
+            var bulb = new THREE.Mesh(
+              new THREE.SphereGeometry(0.14, 8, 8),
+              new THREE.MeshBasicMaterial({ color: xCols[Math.abs(Math.round(xi)) % xCols.length] })
+            );
+            bulb.position.set(xs, 3.12, xi);
+            bulb.visible = false;
+            g.add(bulb);
+            if (!isAi) xmasLights.push(bulb);
+          });
+        }
+
+        g.userData = { bodyMat: bodyMat, stripeMat: stripeMat, skirtMat: skirtMat, roofMat: roofMat };
+        return g;
+      }
+
+      function applyLiveryToGroup(car, p) {
+        if (!car || !car.userData) return;
+        if (car.userData.bodyMat) car.userData.bodyMat.color.setHex(p.body);
+        if (car.userData.stripeMat) car.userData.stripeMat.color.setHex(p.stripe);
+        if (car.userData.skirtMat) car.userData.skirtMat.color.setHex(p.skirt);
+        if (car.userData.roofMat) car.userData.roofMat.color.setHex(p.roof);
+      }
+
+      function applyLivery() {
+        var pal = {
+          classic: { body: 0xeae4d5, stripe: 0xd95a2b, skirt: 0x8a8680, roof: 0x6e6a63 },
+          modern:  { body: 0xf4f6f9, stripe: 0x0f4d92, skirt: 0xe6841c, roof: 0x4b5563 },
+          jp:      { body: 0xe8d5a3, stripe: 0x3e6e4e, skirt: 0x6e6a63, roof: 0x5c6670 },
+          xmas:    { body: 0x9e1b24, stripe: 0x186a3b, skirt: 0xd4a017, roof: 0x244731 }
+        };
+        var p = pal[state.livery] || pal.classic;
+        var isJpRoute = (state.routeId === "jp");
+        // For JP route keep authentic Enoden green-cream (except xmas livery keeps fairy lights)
+        var pPlayer = isJpRoute ? pal.jp : p;
+        [playerCar1, playerCar2, hkCar1Group, hkCar2Group].forEach(function (car) {
+          applyLiveryToGroup(car, car === playerCar1 || car === playerCar2 ? pPlayer : p);
+        });
+        if (jpCar1Group) applyLiveryToGroup(jpCar1Group, pal.jp);
+        if (jpAiGroup) applyLiveryToGroup(jpAiGroup, pal.jp);
+        if (hkAiGroup) applyLiveryToGroup(hkAiGroup, pal.classic);
+        if (aiTrain && aiTrain.userData) {
+          applyLiveryToGroup(aiTrain, isJpRoute ? pal.jp : pal.classic);
+        }
+        if (playerCar2) playerCar2.visible = (!isJpRoute && state.cars === 2);
+        for (var i = 0; i < xmasLights.length; i++) {
+          if (xmasLights[i]) xmasLights[i].visible = (state.livery === "xmas");
+        }
+      }
+
+      /* ================= CLONE & WIRE GLB TRAIN MODEL ================= */
+      function decorateTrainExtras(root, isFront, isAi, noseZ, carLenHalf) {
+        // Soft grounded contact shadow directly under train bogies (works in both high & low quality!)
+        if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
+        var shMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(3.4, carLenHalf * 2.18),
+          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.65, depthWrite: false })
+        );
+        shMesh.rotation.x = -Math.PI / 2;
+        shMesh.position.y = 0.03;
+        root.add(shMesh);
+
+        // Animated platform-side door-open interior glow & sliding leaves (left side x = -1.35)
+        if (!isAi) {
+          var doorOffsets = carLenHalf > 7 ? [-7.7, -2.9, 2.9, 7.7] : [-3.05, 0.05, 3.15];
+          var glowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8, transparent: true, opacity: 0.0 });
+          var leafMat = new THREE.MeshLambertMaterial({ color: carLenHalf > 7 ? 0x3e6e4e : 0xd95a2b });
+          doorOffsets.forEach(function (dz) {
+            var glow = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.86), glowMat);
+            glow.rotation.y = -Math.PI / 2;
+            glow.position.set(-1.355, 1.72, dz);
+            root.add(glow);
+            var leafL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.56), leafMat);
+            leafL.position.set(-1.37, 1.72, dz - 0.30);
+            leafL.visible = false;
+            var leafR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.56), leafMat);
+            leafR.position.set(-1.37, 1.72, dz + 0.30);
+            leafR.visible = false;
+            root.add(leafL, leafR);
+            trainDoorGlows.push({ glow: glow, mat: glowMat, leafL: leafL, leafR: leafR, baseZ: dz });
+          });
+        }
+
+        if (isFront && !isAi) {
+          var beamMat = new THREE.MeshBasicMaterial({
+            color: 0xfff4c2, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide
+          });
+          var beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 26, 12, 1, true), beamMat);
+          beam.rotation.x = -Math.PI / 2;
+          beam.position.set(0, 0.85, noseZ + 13.0);
+          beam.visible = (state.timeMode === "night" || state.timeMode === "dusk" || state.rain);
+          root.add(beam);
+          playerLights.push(beam);
+        }
+        if (!isAi) {
+          var xCols = [0xff4d4d, 0xffd166, 0x06d6a0, 0x4cc9f0];
+          for (var xi = -carLenHalf + 1.1; xi <= carLenHalf - 1.1; xi += 1.6) {
+            [-1.12, 1.12].forEach(function (xs) {
+              var bulb = new THREE.Mesh(
+                new THREE.SphereGeometry(0.13, 8, 8),
+                new THREE.MeshBasicMaterial({ color: xCols[Math.abs(Math.round(xi * 2)) % xCols.length] })
+              );
+              bulb.position.set(xs, 3.16, xi);
+              bulb.visible = (state.livery === "xmas");
+              root.add(bulb);
+              xmasLights.push(bulb);
+            });
+          }
+        }
+      }
+
+      function cloneGlbTrain(gltfScene, isFront, isAi, isEnoden) {
+        var wrapper = new THREE.Group();
+        var model = gltfScene.clone(true);
+        var refs = { bodyMat: null, stripeMat: null, skirtMat: null, roofMat: null };
+        model.traverse(function (node) {
+          if (!node.isMesh) return;
+          node.castShadow = true;
+          node.receiveShadow = true;
+          if (node.name === "LED_Sign_Plane" || (node.material && node.material.name === "led_screen")) {
+            node.material = new THREE.MeshBasicMaterial({
+              map: isAi ? (aiLedTex || makeAiLedTexture()) : (ledTex || makeLedTexture())
+            });
+            return;
+          }
+          if (node.material) {
+            var mat = node.material.clone();
+            var mName = (mat.name || "").toLowerCase();
+            if (mName === "body") refs.bodyMat = mat;
+            else if (mName === "stripe") refs.stripeMat = mat;
+            else if (mName === "skirt") refs.skirtMat = mat;
+            else if (mName === "roof") refs.roofMat = mat;
+            node.material = mat;
+          }
+        });
+        wrapper.add(model);
+        wrapper.userData = refs;
+        wrapper.userData.isGlb = true;
+        decorateTrainExtras(wrapper, isFront, isAi, isEnoden ? 10.2 : 5.7, isEnoden ? 9.8 : 5.2);
+        return wrapper;
+      }
+
+      function swapActiveTrainMeshes() {
+        if (!scene) return;
+        var isJp = (state.routeId === "jp");
+        // Clear old references from playerLights/xmasLights for replaced objects cleanly on active train sets
+        var next1 = isJp ? (jpCar1Group || playerCar1) : (hkCar1Group || playerCar1);
+        var next2 = isJp ? null : (hkCar2Group || playerCar2);
+        var nextAi = isJp ? (jpAiGroup || aiTrain) : (hkAiGroup || aiTrain);
+
+        [hkCar1Group, hkCar2Group, hkAiGroup, jpCar1Group, jpAiGroup].forEach(function (g) {
+          if (g) g.visible = false;
+        });
+        if (playerCar1 && playerCar1 !== next1) playerCar1.visible = false;
+        if (playerCar2 && playerCar2 !== next2) playerCar2.visible = false;
+        if (aiTrain && aiTrain !== nextAi) aiTrain.visible = false;
+
+        playerCar1 = next1;
+        playerCar2 = next2;
+        aiTrain = nextAi;
+        applyLivery();
+        applyTimeLighting();
+        updateTrainsTransform();
+      }
+
+      function loadAllGlbModels() {
+        if (typeof THREE.GLTFLoader !== "function") {
+          console.warn("GLTFLoader not available; keeping procedural fallback geometry.");
+          return;
+        }
+        var loader = new THREE.GLTFLoader();
+        function loadOne(key, url, onReady) {
+          loader.load(
+            url,
+            function (gltf) {
+              glbTemplates[key] = gltf.scene;
+              if (onReady) onReady(gltf.scene);
+            },
+            undefined,
+            function (err) {
+              console.warn("GLB fallback active for " + url + ":", err && err.message ? err.message : err);
+            }
+          );
+        }
+
+        loadOne("hk_lrt", "./models/hk_lrt.glb?v=2", function (sc) {
+          hkCar1Group = cloneGlbTrain(sc, true, false, false);
+          hkCar2Group = cloneGlbTrain(sc, false, false, false);
+          hkAiGroup   = cloneGlbTrain(sc, true, true, false);
+          scene.add(hkCar1Group, hkCar2Group, hkAiGroup);
+          swapActiveTrainMeshes();
+        });
+        loadOne("jp_enoden", "./models/jp_enoden.glb?v=2", function (sc) {
+          jpCar1Group = cloneGlbTrain(sc, true, false, true);
+          jpAiGroup   = cloneGlbTrain(sc, true, true, true);
+          scene.add(jpCar1Group, jpAiGroup);
+          swapActiveTrainMeshes();
+        });
+        loadOne("gantry", "./models/gantry.glb", function () {
+          buildRouteWorld();
+        });
+        loadOne("fumikiri", "./models/fumikiri.glb", function () {
+          if (state.routeId === "jp") buildRouteWorld();
+        });
+        loadOne("torii", "./models/torii.glb", function () {
+          if (state.routeId === "jp") buildRouteWorld();
+        });
+        loadOne("tree", "./models/tree.glb", function () {
+          buildRouteWorld();
+        });
+      }
+
+      /* ================= BUILD ROUTE WORLD ================= */
+      function buildRouteWorld() {
+        if (!scene) return;
+        if (routeGroup) {
+          var sharedTexList = [waterBumpTex, groundTex, sandTex, shadowBlobTex];
+          Object.keys(sceneTex).forEach(function (k) { if (sceneTex[k]) sharedTexList.push(sceneTex[k]); });
+          routeGroup.traverse(function (obj) {
+            if (obj.userData && obj.userData.isGlbProp) return;
+            if (obj.geometry && typeof obj.geometry.dispose === "function") obj.geometry.dispose();
+            if (obj.material && obj.material !== signalGoMat && obj.material !== signalStopMat && bldgMaterials.indexOf(obj.material) === -1) {
+              if (obj.material.map && sharedTexList.indexOf(obj.material.map) === -1 && typeof obj.material.map.dispose === "function") {
+                obj.material.map.dispose();
+              }
+              if (typeof obj.material.dispose === "function") obj.material.dispose();
+            }
+          });
+          scene.remove(routeGroup);
+          routeGroup = null;
+        }
+        for (var bmi = 0; bmi < bldgMaterials.length; bmi++) {
+          var mOld = bldgMaterials[bmi];
+          if (mOld && mOld.userData) {
+            if (mOld.userData.dayMap) mOld.userData.dayMap.dispose();
+            if (mOld.userData.nightMap) mOld.userData.nightMap.dispose();
+          }
+        }
+        bldgMaterials = [];
+        treeLeavesMats = [];
+        stationLampMats = [];
+        roadCars = [];
+        fumiArms = [];
+        fumiLamps = [];
+        stationPassengers = [];
+        coastalCars = [];
+        seagulls = [];
+        landmarkAnchors = { fuji: null, torii: null, enoshima: null };
+        signalGlyphMesh = null;
+
+        buildTrackCurve();
+        var rt = ROUTES[state.routeId];
+        routeGroup = new THREE.Group();
+        scene.add(routeGroup);
+
+        // Ground & Water (textured low-saturation ground + animated wave bump + shadows!)
+        if (!groundTex) groundTex = makeGroundTexture();
+        if (!sandTex) sandTex = makeSandTexture();
+        if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
+        groundMat = new THREE.MeshStandardMaterial({ color: rt.groundColor, map: groundTex, roughness: 0.94, metalness: 0.0 });
+        if (!waterBumpTex) waterBumpTex = makeWaterBumpTexture();
+        waterMat = new THREE.MeshStandardMaterial({
+          color: state.routeId === "jp" ? 0x1f82ba : 0x2a799e,
+          roughness: 0.20,
+          metalness: 0.24,
+          bumpMap: waterBumpTex,
+          bumpScale: 0.085,
+          transparent: true,
+          opacity: 0.92
+        });
+        shoreFoamMesh = null;
+
+        if (state.routeId === "hk") {
+          var ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), groundMat);
+          ground.rotation.x = -Math.PI / 2;
+          ground.position.y = -0.35;
+          ground.receiveShadow = true;
+          routeGroup.add(ground);
+
+          var river = new THREE.Mesh(new THREE.PlaneGeometry(190, 900), waterMat);
+          river.rotation.x = -Math.PI / 2;
+          river.position.set(sampleTrack(rt.bridgeS, 0).pos.x, -0.22, sampleTrack(rt.bridgeS, 0).pos.z);
+          routeGroup.add(river);
+        } else {
+          // Land strictly north of the coastline (z <= 190)
+          var land = new THREE.Mesh(new THREE.PlaneGeometry(1600, 900), groundMat);
+          land.rotation.x = -Math.PI / 2;
+          land.position.set(0, -0.35, -260);
+          land.receiveShadow = true;
+          routeGroup.add(land);
+
+          // Lush rolling Kamakura hills backdrop north of the village (matching target_look.jpg!)
+          var hillMat = new THREE.MeshLambertMaterial({ color: 0x456b44 });
+          treeLeavesMats.push(hillMat);
+          [
+            { x: -240, z: -260, r: 160, h: 68 },
+            { x:  -50, z: -280, r: 185, h: 82 },
+            { x:  160, z: -250, r: 170, h: 74 },
+            { x:  340, z: -210, r: 150, h: 62 },
+            { x: -340, z: -120, r: 135, h: 54 }
+          ].forEach(function (hl) {
+            var hm = new THREE.Mesh(new THREE.ConeGeometry(hl.r, hl.h, 14), hillMat);
+            hm.scale.set(1.35, 1.0, 0.85);
+            hm.position.set(hl.x, hl.h * 0.42 - 1.0, hl.z);
+            routeGroup.add(hm);
+          });
+
+          // Parallel Route 134 Shonan coastal asphalt road strip right between tracks & stone seawall!
+          var r134Tex = cloneTiledTex(sceneTex.asphalt, 120, 2, true);
+          var r134Mat = r134Tex
+            ? new THREE.MeshStandardMaterial({ map: r134Tex, roughness: 0.90, metalness: 0.0 })
+            : new THREE.MeshLambertMaterial({ color: 0x3f444c });
+          var route134 = new THREE.Mesh(new THREE.PlaneGeometry(1600, 9.5), r134Mat);
+          route134.rotation.x = -Math.PI / 2;
+          route134.position.set(0, -0.31, 180.0);
+          route134.receiveShadow = true;
+          routeGroup.add(route134);
+
+          // Sandy Shonan beach strip right along the coastal tracks (z = 186..206)
+          var sand = new THREE.Mesh(
+            new THREE.PlaneGeometry(1600, 22),
+            new THREE.MeshStandardMaterial({ color: 0xe6d4a8, map: sandTex, roughness: 0.95, metalness: 0.0 })
+          );
+          sand.rotation.x = -Math.PI / 2;
+          sand.position.set(0, -0.32, 195);
+          sand.receiveShadow = true;
+          routeGroup.add(sand);
+
+          // Low weathered stone seawall between coastal road/tracks and sandy beach (top y = 0.45m, never blocks ocean/Fuji!)
+          var swTex = cloneTiledTex(sceneTex.jpSeawall, 220, 1, true);
+          var seawallMat = swTex
+            ? new THREE.MeshStandardMaterial({ map: swTex, bumpMap: swTex, bumpScale: 0.04, roughness: 0.92, metalness: 0.0 })
+            : new THREE.MeshLambertMaterial({ color: 0x8b867d });
+          var seawall = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.80, 1.35), seawallMat);
+          seawall.position.set(0, 0.05, 185.5);
+          routeGroup.add(seawall);
+
+          // Sparkling blue Sagami Bay ocean south of the beach (z = 204..1004)
+          var ocean = new THREE.Mesh(new THREE.PlaneGeometry(1600, 800), waterMat);
+          ocean.rotation.x = -Math.PI / 2;
+          ocean.position.set(0, -0.30, 604);
+          routeGroup.add(ocean);
+
+          // Foam shoreline ribbon (animated softly in main loop)
+          shoreFoamMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(1600, 4.8),
+            new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.72 })
+          );
+          shoreFoamMesh.rotation.x = -Math.PI / 2;
+          shoreFoamMesh.position.set(0, -0.27, 205);
+          routeGroup.add(shoreFoamMesh);
+
+          // Snow-capped Mt. Fuji positioned across Sagami Bay horizon, visible from Shichirigahama beach camera!
+          var fujiBase = new THREE.Vector3(24, 0, 720);
+          var fuji = new THREE.Mesh(
+            new THREE.ConeGeometry(210, 152, 32),
+            new THREE.MeshLambertMaterial({ color: 0x4b6e94 })
+          );
+          fuji.position.set(fujiBase.x, 73, fujiBase.z);
+          routeGroup.add(fuji);
+          // Slightly larger radius than fuji cone at cap base so white snow cap is ALWAYS clearly visible!
+          var cap = new THREE.Mesh(
+            new THREE.ConeGeometry(78, 56, 32),
+            new THREE.MeshLambertMaterial({ color: 0xf6faff })
+          );
+          cap.position.set(fujiBase.x, 122, fujiBase.z);
+          routeGroup.add(cap);
+          // Distant horizon headland strip grounding Mt. Fuji naturally across the bay
+          var farShore = new THREE.Mesh(
+            new THREE.BoxGeometry(1600, 12, 140),
+            new THREE.MeshLambertMaterial({ color: 0x5c788a })
+          );
+          farShore.position.set(0, 4, 800);
+          routeGroup.add(farShore);
+          landmarkAnchors.fuji = new THREE.Vector3(fujiBase.x, 126, fujiBase.z);
+
+          // Enoshima Island silhouette & Sea Candle lighthouse tower west of Mt. Fuji in Sagami Bay!
+          var enoG = new THREE.Group();
+          var enoHill = new THREE.Mesh(
+            new THREE.ConeGeometry(54, 24, 16),
+            new THREE.MeshLambertMaterial({ color: 0x456958 })
+          );
+          enoHill.scale.set(1.5, 1.0, 0.75);
+          enoHill.position.y = 10;
+          var seaCandle = new THREE.Mesh(
+            new THREE.CylinderGeometry(1.1, 2.2, 22, 8),
+            new THREE.MeshLambertMaterial({ color: 0xeaf0f5 })
+          );
+          seaCandle.position.set(4, 29, 0);
+          var candleLamp = new THREE.Mesh(
+            new THREE.SphereGeometry(2.0, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xfff0b0 })
+          );
+          candleLamp.position.set(4, 41, 0);
+          enoG.add(enoHill, seaCandle, candleLamp);
+          enoG.position.set(-215, -0.5, 535);
+          routeGroup.add(enoG);
+          landmarkAnchors.enoshima = new THREE.Vector3(-215, 22, 535);
+
+          // Circling coastal seagulls gliding over Shichirigahama beach & ocean
+          var gullMat = new THREE.MeshBasicMaterial({ color: 0xf7fbff, side: THREE.DoubleSide });
+          for (var gi2 = 0; gi2 < 6; gi2++) {
+            var gull = new THREE.Group();
+            var wL = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.24), gullMat);
+            wL.position.x = -0.45;
+            var wR = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.24), gullMat);
+            wR.position.x = 0.45;
+            gull.add(wL, wR);
+            routeGroup.add(gull);
+            seagulls.push({
+              group: gull, wL: wL, wR: wR,
+              cx: -80 + gi2 * 45, cz: 215 + (gi2 % 3) * 24,
+              rad: 18 + (gi2 % 3) * 9, alt: 13 + (gi2 % 3) * 4,
+              speed: 0.45 + (gi2 % 3) * 0.14, phase: gi2 * 1.15
+            });
+          }
+
+          // Moving Route 134 coastal traffic (4 cars cruising along z = 178 & z = 182)
+          var r134Cols = [0xdedfe3, 0x2c5c8a, 0xd44b3e, 0xe8c458];
+          for (var rci = 0; rci < 4; rci++) {
+            var dir134 = (rci % 2 === 0) ? 1 : -1;
+            var cg134 = new THREE.Group();
+            var cb134 = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.92, 1.85), new THREE.MeshLambertMaterial({ color: r134Cols[rci] }));
+            cb134.position.y = 0.56;
+            var ct134 = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.62, 1.62), new THREE.MeshLambertMaterial({ color: 0x243447 }));
+            ct134.position.set(-0.15, 1.28, 0);
+            cg134.add(cb134, ct134);
+            var zLane = dir134 > 0 ? 178.0 : 182.0;
+            var xStart = -300 + rci * 165;
+            cg134.position.set(xStart, -0.30, zLane);
+            if (dir134 < 0) cg134.rotation.y = Math.PI;
+            routeGroup.add(cg134);
+            coastalCars.push({ mesh: cg134, x: xStart, z: zLane, dir: dir134, speed: 11.5 + rci * 1.4 });
+          }
+
+          // Iconic red Torii gate beside Hase station (長谷 s=1000)
+          var haseSp = sampleTrack(1000, -14);
+          var haseYaw = Math.atan2(haseSp.tan.x, haseSp.tan.z);
+          landmarkAnchors.torii = new THREE.Vector3(haseSp.pos.x, haseSp.pos.y + 4.5, haseSp.pos.z);
+          var torii;
+          if (glbTemplates.torii) {
+            torii = glbTemplates.torii.clone(true);
+            torii.traverse(function (n) { n.userData = n.userData || {}; n.userData.isGlbProp = true; });
+          } else {
+            torii = new THREE.Group();
+            var toriiMat = new THREE.MeshLambertMaterial({ color: 0xc92c2c });
+            [-2.8, 2.8].forEach(function (tx) {
+              var post = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 7.6, 10), toriiMat);
+              post.position.set(tx, 3.8, 0);
+              torii.add(post);
+            });
+            var kasagi = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.65, 0.8), toriiMat);
+            kasagi.position.y = 7.6;
+            var nuki = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.42, 0.45), toriiMat);
+            nuki.position.y = 6.2;
+            torii.add(kasagi, nuki);
+          }
+          torii.position.set(haseSp.pos.x, haseSp.pos.y, haseSp.pos.z);
+          torii.rotation.y = haseYaw;
+          routeGroup.add(torii);
+        }
+
+        // Track ribbons + sleepers + overhead poles
+        var railMat = new THREE.MeshStandardMaterial({ color: 0x7c8590, roughness: 0.42, metalness: 0.65 });
+        var bedTex = cloneTiledTex(sceneTex.ballast, 2, 2, true);
+        var bedMat = bedTex
+          ? new THREE.MeshStandardMaterial({ map: bedTex, bumpMap: bedTex, bumpScale: 0.045, roughness: 0.94, metalness: 0.0 })
+          : new THREE.MeshLambertMaterial({ color: 0x615a52 });
+        var poleMat = new THREE.MeshLambertMaterial({ color: 0x3b424c });
+        var pierMat = new THREE.MeshLambertMaterial({ color: 0x8e8c87 });
+        var stepCount = 260;
+        var segLen = (TRACK_LEN / stepCount) + 1.1;
+        var bedGeo = new THREE.BoxGeometry(8.6, 0.28, segLen);
+        var railGeo = new THREE.BoxGeometry(0.14, 0.16, segLen);
+
+        for (var i = 0; i < stepCount; i++) {
+          var sPos = (i / stepCount) * TRACK_LEN;
+          var sp = sampleTrack(sPos, 0);
+          var yaw = Math.atan2(sp.tan.x, sp.tan.z);
+
+          var bed = new THREE.Mesh(bedGeo, bedMat);
+          bed.position.set(sp.pos.x, sp.pos.y - 0.14, sp.pos.z);
+          bed.rotation.y = yaw;
+          bed.receiveShadow = true;
+          routeGroup.add(bed);
+
+          // HK elevated bridge piers & low concrete side parapets
+          if (state.routeId === "hk" && sp.pos.y > 0.45) {
+            if (i % 5 === 0) {
+              var pierH = sp.pos.y + 0.65;
+              var pier = new THREE.Mesh(new THREE.BoxGeometry(6.8, pierH, 1.35), pierMat);
+              pier.position.set(sp.pos.x, sp.pos.y - pierH * 0.5 - 0.16, sp.pos.z);
+              pier.rotation.y = yaw;
+              routeGroup.add(pier);
+            }
+            [-4.3, 4.3].forEach(function (pxOff) {
+              var curb = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.72, segLen), pierMat);
+              var cp = sp.pos.clone().addScaledVector(sp.right, pxOff);
+              curb.position.set(cp.x, cp.y + 0.28, cp.z);
+              curb.rotation.y = yaw;
+              routeGroup.add(curb);
+            });
+          }
+
+          [-2.9, -1.5, 1.5, 2.9].forEach(function (rxOff) {
+            var rMesh = new THREE.Mesh(railGeo, railMat);
+            var rp = sp.pos.clone().addScaledVector(sp.right, rxOff);
+            rMesh.position.set(rp.x, rp.y + 0.04, rp.z);
+            rMesh.rotation.y = yaw;
+            routeGroup.add(rMesh);
+          });
+
+          // Overhead catenary portal every 10 segments (uses gantry.glb when loaded!)
+          if (i % 10 === 0) {
+            var gPole;
+            if (glbTemplates.gantry) {
+              gPole = glbTemplates.gantry.clone(true);
+              gPole.traverse(function (n) { n.userData = n.userData || {}; n.userData.isGlbProp = true; });
+            } else {
+              gPole = new THREE.Group();
+              var pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.8, 0.24), poleMat);
+              pL.position.set(-4.35, 2.9, 0);
+              var pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.8, 0.24), poleMat);
+              pR.position.set(4.35, 2.9, 0);
+              var arm = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.22, 0.22), poleMat);
+              arm.position.set(0, 5.4, 0);
+              gPole.add(pL, pR, arm);
+            }
+            gPole.position.set(sp.pos.x, sp.pos.y, sp.pos.z);
+            gPole.rotation.y = yaw;
+            routeGroup.add(gPole);
+          }
+        }
+        // Instanced Railway Sleepers along both tracks (1 draw call for ~2,200 sleepers!)
+        if (typeof THREE.InstancedMesh === "function") {
+          var sleeperCountPerLane = 1050;
+          var sleeperGeo = new THREE.BoxGeometry(2.15, 0.09, 0.24);
+          var sleeperMat = new THREE.MeshStandardMaterial({
+            color: state.routeId === "jp" ? 0x57483c : 0x7c7872,
+            roughness: 0.92,
+            metalness: 0.0
+          });
+          var sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperCountPerLane * 2);
+          sleepers.receiveShadow = true;
+          var dummy = new THREE.Object3D();
+          var sIdx = 0;
+          for (var si2 = 0; si2 < sleeperCountPerLane; si2++) {
+            var ss = (si2 / sleeperCountPerLane) * TRACK_LEN;
+            if (Math.abs(signedDelta(ss, rt.crossingS)) < 6.0) continue;
+            var ssp = sampleTrack(ss, 0);
+            var syaw = Math.atan2(ssp.tan.x, ssp.tan.z);
+            [-2.2, 2.2].forEach(function (lOff) {
+              var lp = ssp.pos.clone().addScaledVector(ssp.right, lOff);
+              dummy.position.set(lp.x, lp.y + 0.015, lp.z);
+              dummy.rotation.set(0, syaw, 0);
+              dummy.updateMatrix();
+              sleepers.setMatrixAt(sIdx++, dummy.matrix);
+            });
+          }
+          sleepers.count = sIdx;
+          sleepers.instanceMatrix.needsUpdate = true;
+          routeGroup.add(sleepers);
+        }
+
+        // HK green LRT roadside metal guardrails along urban track edges
+        if (state.routeId === "hk") {
+          var railGuardMat = new THREE.MeshStandardMaterial({ color: 0x2f6d52, roughness: 0.58, metalness: 0.35 });
+          for (var gi = 0; gi < 65; gi++) {
+            var gs = (gi * 24.5) % TRACK_LEN;
+            if (Math.abs(signedDelta(gs, rt.crossingS)) < 16) continue;
+            var gsp = sampleTrack(gs, 0);
+            if (gsp.pos.y > 0.35) continue;
+            var gyaw = Math.atan2(gsp.tan.x, gsp.tan.z);
+            [4.55].forEach(function (gxOff) {
+              var gp = gsp.pos.clone().addScaledVector(gsp.right, gxOff);
+              var bar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.85, 11.5), railGuardMat);
+              bar.position.set(gp.x, gp.y + 0.42, gp.z);
+              bar.rotation.y = gyaw;
+              routeGroup.add(bar);
+            });
+          }
+        }
+
+        // Overhead contact wires above both lanes (raised to 4.70m to match single-arm & diamond pantographs!)
+        var wireMat = new THREE.LineBasicMaterial({ color: 0x262d36, transparent: true, opacity: 0.72 });
+        [-2.2, 2.2].forEach(function (laneOff) {
+          var wPts = [];
+          for (var wi = 0; wi <= 160; wi++) {
+            var wsp = sampleTrack((wi / 160) * TRACK_LEN, laneOff);
+            wPts.push(new THREE.Vector3(wsp.pos.x, wsp.pos.y + 4.70, wsp.pos.z));
+          }
+          var wGeo = new THREE.BufferGeometry().setFromPoints(wPts);
+          routeGroup.add(new THREE.Line(wGeo, wireMat));
+        });
+
+        // Stations & platforms & yellow stop lines
+        var platTex = cloneTiledTex(sceneTex.platform, 2, 10, true);
+        var platMat = platTex
+          ? new THREE.MeshStandardMaterial({ map: platTex, bumpMap: platTex, bumpScale: 0.025, roughness: 0.88, metalness: 0.0 })
+          : new THREE.MeshLambertMaterial({ color: 0xc8c2b8 });
+        var canopyMat = new THREE.MeshLambertMaterial({ color: state.routeId === "jp" ? 0x245e45 : 0x1e4b82 });
+        var stopLineMat = new THREE.MeshBasicMaterial({ color: 0xffd02b });
+
+        rt.stations.forEach(function (st) {
+          var sp = sampleTrack(st.s, -5.6);
+          var yaw = Math.atan2(sp.tan.x, sp.tan.z);
+          var sg = new THREE.Group();
+          sg.position.set(sp.pos.x, sp.pos.y, sp.pos.z);
+          sg.rotation.y = yaw;
+
+          var plat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 26), platMat);
+          plat.position.y = 0.45;
+          sg.add(plat);
+
+          // Kamakura weathered wooden plank fence & platform back-trim (JP route only)
+          if (state.routeId === "jp") {
+            var wpTex = cloneTiledTex(sceneTex.jpWoodPlank, 6, 1, true);
+            var woodFenceMat = wpTex
+              ? new THREE.MeshStandardMaterial({ map: wpTex, bumpMap: wpTex, bumpScale: 0.03, roughness: 0.88, metalness: 0.0 })
+              : new THREE.MeshLambertMaterial({ color: 0x6f5a46 });
+            var woodBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 25.4), woodFenceMat);
+            woodBack.position.set(-1.78, 1.52, 0);
+            sg.add(woodBack);
+          }
+
+          var roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 22), canopyMat);
+          roof.position.y = 3.6;
+          sg.add(roof);
+
+          [-8, 0, 8].forEach(function (pz) {
+            var col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 0.22), poleMat);
+            col.position.set(-1.3, 2.1, pz);
+            sg.add(col);
+          });
+
+          // Station name boards: front/back hanging board (readable from cab & overpass) + trackside board
+          var signTex = makeSignTexture(st.name, state.routeId === "jp" ? "#1d573e" : "#183e6e", "#fff");
+          var signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
+          var boardFront = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), signMat);
+          boardFront.position.set(0, 4.35, 0);
+          sg.add(boardFront);
+          var boardSide = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.2), signMat);
+          boardSide.position.set(1.92, 3.05, 0);
+          boardSide.rotation.y = Math.PI / 2;
+          sg.add(boardSide);
+
+          // Platform lamp glow
+          var lm = new THREE.MeshStandardMaterial({ color: 0xfff4c2, emissive: 0xffd166, emissiveIntensity: 0.2 });
+          stationLampMats.push(lm);
+          [-6, 6].forEach(function (lz) {
+            var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 1.8), lm);
+            lamp.position.set(0, 3.45, lz);
+            sg.add(lamp);
+          });
+
+          // HK Octopus Card Readers (八達通拍卡機) at platform ends (HK route only)
+          if (state.routeId === "hk") {
+            var octoPostMat = new THREE.MeshLambertMaterial({ color: 0x3b4450 });
+            var octoHeadMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+            [-10.5, 10.5].forEach(function (oz) {
+              var op = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 8), octoPostMat);
+              op.position.set(-0.95, 1.45, oz);
+              var oh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.16), octoHeadMat);
+              oh.position.set(-0.95, 2.08, oz);
+              sg.add(op, oh);
+            });
+          }
+
+          // Waiting passengers (animated to walk toward doors & board when train opens doors!)
+          var pCols = [0xe74c3c, 0x3498db, 0xf1c40f, 0x9b59b6];
+          for (var pi = 0; pi < 3; pi++) {
+            var pGrp = new THREE.Group();
+            var pm = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.2, 0.26, 1.15, 8),
+              new THREE.MeshLambertMaterial({ color: pCols[(pi + st.s) % pCols.length] })
+            );
+            pm.position.y = 0.58;
+            var hd = new THREE.Mesh(
+              new THREE.SphereGeometry(0.22, 8, 8),
+              new THREE.MeshLambertMaterial({ color: 0xffdbac })
+            );
+            hd.position.y = 1.35;
+            pGrp.add(pm, hd);
+            var homeZ = -5 + pi * 5;
+            pGrp.position.set(0.65, 0.90, homeZ);
+            sg.add(pGrp);
+            stationPassengers.push({
+              group: pGrp,
+              stationS: st.s,
+              homeX: 0.65,
+              homeZ: homeZ,
+              prog: 0
+            });
+          }
+
+          routeGroup.add(sg);
+
+          // Yellow stop line on the track
+          var slPos = sampleTrack(st.s, -2.2);
+          var sl = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.5), stopLineMat);
+          sl.position.set(slPos.pos.x, slPos.pos.y + 0.09, slPos.pos.z);
+          sl.rotation.y = yaw;
+          routeGroup.add(sl);
+        });
+
+        // Level crossing + T-shaped signal + animated road cars
+        var csp = sampleTrack(rt.crossingS, 0);
+        var cYaw = Math.atan2(csp.tan.x, csp.tan.z);
+        var asphaltTex = cloneTiledTex(sceneTex.asphalt, 10, 2, true);
+        var roadMat = asphaltTex
+          ? new THREE.MeshStandardMaterial({ map: asphaltTex, bumpMap: asphaltTex, bumpScale: 0.02, roughness: 0.90, metalness: 0.0 })
+          : new THREE.MeshLambertMaterial({ color: 0x383e47 });
+        var road = new THREE.Mesh(new THREE.BoxGeometry(58, 0.12, 11), roadMat);
+        road.position.set(csp.pos.x, csp.pos.y - 0.04, csp.pos.z);
+        road.rotation.y = cYaw;
+        routeGroup.add(road);
+
+        // Road center dashes & white car stop lines (safely outside tracks!)
+        var lineWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf4f6f9 });
+        [-22, -16, -10, 10, 16, 22].forEach(function (dOff) {
+          var dash = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.03, 0.24), lineWhiteMat);
+          var dp = csp.pos.clone().addScaledVector(csp.right, dOff);
+          dash.position.set(dp.x, dp.y + 0.04, dp.z);
+          dash.rotation.y = cYaw;
+          routeGroup.add(dash);
+        });
+        [-7.65, 7.65].forEach(function (slOff) {
+          var laneZ = slOff < 0 ? -2.6 : 2.6;
+          var rsl = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.04, 4.6), lineWhiteMat);
+          var rslPos = csp.pos.clone().addScaledVector(csp.right, slOff).addScaledVector(csp.tan, laneZ);
+          rsl.position.set(rslPos.x, rslPos.y + 0.05, rslPos.z);
+          rsl.rotation.y = cYaw;
+          routeGroup.add(rsl);
+        });
+
+        // Signal post
+        var sigPos = sampleTrack(rt.crossingS - 18, -5.2);
+        var sigPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 4.4, 8), poleMat);
+        sigPole.position.set(sigPos.pos.x, sigPos.pos.y + 2.2, sigPos.pos.z);
+        routeGroup.add(sigPole);
+
+        signalGoMat = new THREE.MeshBasicMaterial({ map: makeSignalTex("│", "#69f0ae") });
+        signalStopMat = new THREE.MeshBasicMaterial({ map: makeSignalTex("─", "#ffdf6b") });
+        signalGlyphMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(0.9, 0.9, 0.25),
+          state.sigGo ? signalGoMat : signalStopMat
+        );
+        signalGlyphMesh.position.set(sigPos.pos.x, sigPos.pos.y + 4.4, sigPos.pos.z);
+        signalGlyphMesh.rotation.y = cYaw;
+        routeGroup.add(signalGlyphMesh);
+
+        if (state.routeId === "jp") {
+          // Japanese yellow-black striped Fumikiri (踏切) warning crossbucks at both sides
+          [-7.6, 7.6].forEach(function (sideOff) {
+            var fg;
+            var fp = csp.pos.clone().addScaledVector(csp.right, sideOff).addScaledVector(csp.tan, sideOff < 0 ? -5.8 : 5.8);
+            if (glbTemplates.fumikiri) {
+              fg = glbTemplates.fumikiri.clone(true);
+              fg.traverse(function (n) { n.userData = n.userData || {}; n.userData.isGlbProp = true; });
+            } else {
+              var yMat = new THREE.MeshLambertMaterial({ color: 0xf7c600 });
+              var bMat = new THREE.MeshLambertMaterial({ color: 0x1a1e24 });
+              fg = new THREE.Group();
+              for (var si = 0; si < 6; si++) {
+                var seg = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.72, 8), si % 2 === 0 ? yMat : bMat);
+                seg.position.y = 0.36 + si * 0.72;
+                fg.add(seg);
+              }
+              var x1 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.12), yMat);
+              x1.position.y = 3.9; x1.rotation.z = Math.PI / 4;
+              var x2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.22, 0.12), yMat);
+              x2.position.y = 3.9; x2.rotation.z = -Math.PI / 4;
+              fg.add(x1, x2);
+            }
+            fg.position.set(fp.x, fp.y, fp.z);
+            fg.rotation.y = cYaw + (sideOff < 0 ? 0 : Math.PI);
+            routeGroup.add(fg);
+
+            // Animated yellow-black Fumikiri crossing barrier arm (遮斷機) + alternating flashing red lamps!
+            var armPivot = new THREE.Group();
+            armPivot.position.set(0, 1.15, 0);
+            var armYMat = new THREE.MeshLambertMaterial({ color: 0xf7c600 });
+            var armBMat = new THREE.MeshLambertMaterial({ color: 0x161a20 });
+            for (var ai = 0; ai < 7; ai++) {
+              var aSeg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.72), ai % 2 === 0 ? armYMat : armBMat);
+              aSeg.position.set(0, 0, (ai + 0.5) * 0.72);
+              armPivot.add(aSeg);
+            }
+            fg.add(armPivot);
+            fumiArms.push(armPivot);
+
+            [-0.28, 0.28].forEach(function (lxOff, lIdx) {
+              var flMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+              var flMesh = new THREE.Mesh(new THREE.SphereGeometry(0.145, 8, 8), flMat);
+              flMesh.position.set(lxOff, 2.75, 0.28);
+              fg.add(flMesh);
+              fumiLamps.push({ mesh: flMesh, phase: lIdx });
+            });
+          });
+        }
+
+        // 2 crossing road vehicles on separate lanes (HK: Double-Decker Bus + Red-Top Minibus; JP: coastal cars)
+        var carConfigs = state.routeId === "hk" ? [
+          { dir:  1, laneZ: -2.6, initOffset: -16.5, kind: "hk_bus",     color: 0xc92a2a, speed: 8.2 },
+          { dir: -1, laneZ:  2.6, initOffset:  18.5, kind: "hk_minibus", color: 0xf4ecd8, speed: 9.0 }
+        ] : [
+          { dir:  1, laneZ: -2.6, initOffset: -16.0, kind: "car", color: 0xd93b3b, speed: 9.2 },
+          { dir: -1, laneZ:  2.6, initOffset:  18.5, kind: "car", color: 0xf2c94c, speed: 8.6 }
+        ];
+        var carGlassMat = new THREE.MeshLambertMaterial({ color: 0x243447 });
+        var carHlMat = new THREE.MeshBasicMaterial({ color: 0xfff6c7 });
+        var carTlMat = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+        carConfigs.forEach(function (cfg) {
+          var carG = new THREE.Group();
+          var carWheelMat = new THREE.MeshLambertMaterial({ color: 0x161a20 });
+          var carWheelGeo = new THREE.CylinderGeometry(0.32, 0.32, 0.28, 12);
+          if (cfg.kind === "hk_bus") {
+            // Iconic Hong Kong Double-Decker Bus (紅巴/九巴風格雙層巴士)
+            var bLower = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.65, 2.05), new THREE.MeshLambertMaterial({ color: cfg.color }));
+            bLower.position.y = 1.12; bLower.castShadow = true;
+            var bUpper = new THREE.Mesh(new THREE.BoxGeometry(5.1, 1.35, 2.02), new THREE.MeshLambertMaterial({ color: 0xe6c896 }));
+            bUpper.position.y = 2.60; bUpper.castShadow = true;
+            var bWin1 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.68, 2.09), carGlassMat);
+            bWin1.position.y = 1.42;
+            var bWin2 = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.68, 2.06), carGlassMat);
+            bWin2.position.y = 2.68;
+            carG.add(bLower, bUpper, bWin1, bWin2);
+            [-1.7, 1.7].forEach(function (wx) {
+              [-1.0, 1.0].forEach(function (wz) {
+                var wh = new THREE.Mesh(carWheelGeo, carWheelMat);
+                wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.34, wz);
+                carG.add(wh);
+              });
+            });
+          } else if (cfg.kind === "hk_minibus") {
+            // Iconic Hong Kong Red-Top Minibus (香港紅頂小巴)
+            var mbBody = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.42, 1.85), new THREE.MeshLambertMaterial({ color: cfg.color }));
+            mbBody.position.y = 1.02; mbBody.castShadow = true;
+            var mbRoof = new THREE.Mesh(new THREE.BoxGeometry(4.15, 0.36, 1.86), new THREE.MeshLambertMaterial({ color: 0xc92a2a }));
+            mbRoof.position.y = 1.86; mbRoof.castShadow = true;
+            var mbWin = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.60, 1.89), carGlassMat);
+            mbWin.position.y = 1.34;
+            carG.add(mbBody, mbRoof, mbWin);
+            [-1.35, 1.35].forEach(function (wx) {
+              [-0.92, 0.92].forEach(function (wz) {
+                var wh = new THREE.Mesh(carWheelGeo, carWheelMat);
+                wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.32, wz);
+                carG.add(wh);
+              });
+            });
+          } else {
+            var body = new THREE.Mesh(
+              new THREE.BoxGeometry(3.8, 0.95, 1.9),
+              new THREE.MeshLambertMaterial({ color: cfg.color })
+            );
+            body.position.y = 0.58; body.castShadow = true;
+            carG.add(body);
+            var cabin = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.65, 1.66), carGlassMat);
+            cabin.position.set(-0.2, 1.32, 0); cabin.castShadow = true;
+            carG.add(cabin);
+            [-1.18, 1.18].forEach(function (wx) {
+              [-0.95, 0.95].forEach(function (wz) {
+                var wh = new THREE.Mesh(carWheelGeo, carWheelMat);
+                wh.rotation.x = Math.PI / 2; wh.position.set(wx, 0.32, wz);
+                carG.add(wh);
+              });
+            });
+            [-0.6, 0.6].forEach(function (lz) {
+              var hl = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.34), carHlMat);
+              hl.position.set(1.91, 0.62, lz);
+              carG.add(hl);
+              var tl = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.22, 0.34), carTlMat);
+              tl.position.set(-1.91, 0.62, lz);
+              carG.add(tl);
+            });
+          }
+          // Contact shadow under crossing road car
+          var cSh = new THREE.Mesh(
+            new THREE.PlaneGeometry(4.3, 2.3),
+            new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.58, depthWrite: false })
+          );
+          cSh.rotation.x = -Math.PI / 2;
+          cSh.position.y = 0.04;
+          carG.add(cSh);
+          // Local +X maps to -right at cYaw, so add Math.PI when dir === +1
+          carG.rotation.y = cYaw + (cfg.dir === 1 ? Math.PI : 0);
+          carG.position.copy(csp.pos)
+            .addScaledVector(csp.right, cfg.initOffset)
+            .addScaledVector(csp.tan, cfg.laneZ);
+          routeGroup.add(carG);
+          roadCars.push({
+            mesh: carG,
+            dir: cfg.dir,
+            laneZ: cfg.laneZ,
+            offset: cfg.initOffset,
+            speed: cfg.speed,
+            center: csp.pos.clone(),
+            right: csp.right.clone(),
+            tan: csp.tan.clone()
+          });
+        });
+
+        // Footbridge landmark near overpassS
+        var osp = sampleTrack(rt.overpassS, 0);
+        var oYaw = Math.atan2(osp.tan.x, osp.tan.z);
+        var obG = new THREE.Group();
+        obG.position.set(osp.pos.x, osp.pos.y, osp.pos.z);
+        obG.rotation.y = oYaw;
+        var deck = new THREE.Mesh(new THREE.BoxGeometry(20, 0.6, 3.6), new THREE.MeshLambertMaterial({ color: 0xd5d9df }));
+        deck.position.y = 6.2;
+        obG.add(deck);
+        [-9.2, 9.2].forEach(function (sx) {
+          var leg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.2, 2.2), new THREE.MeshLambertMaterial({ color: 0x9aa4b2 }));
+          leg.position.set(sx, 3.1, 0);
+          obG.add(leg);
+        });
+        routeGroup.add(obG);
+
+        // Buildings (HK uses real hk_facade.jpg + night emissiveMap; JP uses low-rise Kamakura timber houses + kawara tile roofs!)
+        var jpRoofMat = null;
+        if (state.routeId === "hk" && sceneTex.hkFacade) {
+          var hkTints = [0xffffff, 0xf5efe6, 0xeaeff5, 0xf7ebd9];
+          for (var hti = 0; hti < hkTints.length; hti++) {
+            var fMap = cloneTiledTex(sceneTex.hkFacade, 1, 2, true);
+            var eMap = sceneTex.hkFacadeEmissive ? cloneTiledTex(sceneTex.hkFacadeEmissive, 1, 2, false) : null;
+            var hkBm = new THREE.MeshStandardMaterial({
+              color: hkTints[hti],
+              map: fMap,
+              bumpMap: fMap,
+              bumpScale: 0.028,
+              emissive: new THREE.Color(0xffd584),
+              emissiveMap: eMap,
+              emissiveIntensity: 0.0,
+              roughness: 0.84,
+              metalness: 0.04
+            });
+            hkBm.userData = { isFacadeEmissive: true, dayMap: fMap, nightMap: eMap };
+            bldgMaterials.push(hkBm);
+          }
+        } else if (state.routeId === "jp" && sceneTex.jpHouseWall) {
+          var jpTints = [0xffffff, 0xf4eee4, 0xebe6dd];
+          for (var jti = 0; jti < jpTints.length; jti++) {
+            var jwMap = cloneTiledTex(sceneTex.jpHouseWall, 1, 1, true);
+            var jpBm = new THREE.MeshStandardMaterial({
+              color: jpTints[jti],
+              map: jwMap,
+              bumpMap: jwMap,
+              bumpScale: 0.032,
+              emissive: new THREE.Color(0xffca7a),
+              emissiveIntensity: 0.0,
+              roughness: 0.88,
+              metalness: 0.02
+            });
+            jpBm.userData = { isJpWall: true, dayMap: jwMap, nightMap: jwMap };
+            bldgMaterials.push(jpBm);
+          }
+          var rtTex = cloneTiledTex(sceneTex.jpRoofTile, 2, 2, true);
+          jpRoofMat = rtTex
+            ? new THREE.MeshStandardMaterial({ map: rtTex, bumpMap: rtTex, bumpScale: 0.035, roughness: 0.86, metalness: 0.06 })
+            : new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+        } else {
+          var bldgHexes = state.routeId === "jp" ? ["#efe5d4", "#d6e0e6", "#e6d5c8"] : ["#dce2e8", "#e8dfd1", "#cad6e3", "#f0d7b5"];
+          for (var bhi = 0; bhi < bldgHexes.length; bhi++) {
+            var dMap = makeBuildingTexture(bldgHexes[bhi], false);
+            var nMap = makeBuildingTexture(bldgHexes[bhi], true);
+            var bm = new THREE.MeshLambertMaterial({ map: dMap });
+            bm.userData = { dayMap: dMap, nightMap: nMap };
+            bldgMaterials.push(bm);
+          }
+        }
+        var trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b472a });
+        var leafMat = new THREE.MeshLambertMaterial({ color: 0x3b8c4e });
+        treeLeavesMats.push(leafMat);
+
+        // Trackside Kamakura weathered wooden fence posts along coastal & village segments (JP route only)
+        if (state.routeId === "jp") {
+          var jpFenceTex = cloneTiledTex(sceneTex.jpWoodPlank, 4, 1, true);
+          var jpFenceMat = jpFenceTex
+            ? new THREE.MeshStandardMaterial({ map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.028, roughness: 0.90, metalness: 0.0 })
+            : new THREE.MeshLambertMaterial({ color: 0x6d5844 });
+          for (var fi = 0; fi < 50; fi++) {
+            var fs = (fi * 32) % TRACK_LEN;
+            if (Math.abs(signedDelta(fs, rt.crossingS)) < 24) continue;
+            var fsp = sampleTrack(fs, -6.2);
+            if (fsp.pos.z > 183) continue;
+            var fMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 11.5), jpFenceMat);
+            fMesh.position.set(fsp.pos.x, fsp.pos.y + 0.50, fsp.pos.z);
+            fMesh.rotation.y = Math.atan2(fsp.tan.x, fsp.tan.z);
+            routeGroup.add(fMesh);
+          }
+        }
+
+        for (var j = 0; j < 78; j++) {
+          var rs = (j * 20.5) % TRACK_LEN;
+          var side = (j % 2 === 0 ? 1 : -1);
+          var dist = 26 + ((j * 7) % 34);
+          var bp = sampleTrack(rs, side * dist);
+          var nearCross = Math.abs(signedDelta(rs, rt.crossingS)) < 36;
+          var nearOver = Math.abs(signedDelta(rs, rt.overpassS)) < 28;
+          var nearBridgeCam = Math.abs(signedDelta(rs, rt.bridgeS + 20)) < 34;
+          var hkRiverX = (state.routeId === "hk") ? sampleTrack(rt.bridgeS, 0).pos.x : 9999;
+          if (state.routeId === "hk" && Math.abs(bp.pos.x - hkRiverX) < 102) continue;
+          if (state.routeId === "jp" && bp.pos.z > 180) continue;
+          if (j % 3 === 0 && !nearCross && !nearOver && !nearBridgeCam) {
+            if (state.routeId === "jp") {
+              // Authentic low-rise 2-story Kamakura house + pitched kawara tile roof
+              var jw = 8.5 + (j % 4) * 1.4;
+              var jd = 7.5 + (j % 3) * 1.3;
+              var jh = 5.8 + (j % 3) * 1.3;
+              var hGroup = new THREE.Group();
+              var hWall = new THREE.Mesh(
+                new THREE.BoxGeometry(jw, jh, jd),
+                bldgMaterials[j % bldgMaterials.length]
+              );
+              hWall.position.y = jh * 0.5;
+              hWall.castShadow = true;
+              hWall.receiveShadow = true;
+              hGroup.add(hWall);
+              var roofR = Math.max(jw, jd) * 0.78;
+              var roofH = 2.6 + (j % 2) * 0.6;
+              var hRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(roofR, roofH, 4),
+                jpRoofMat || new THREE.MeshLambertMaterial({ color: 0x3b4048 })
+              );
+              hRoof.rotation.y = Math.PI / 4;
+              hRoof.position.y = jh + roofH * 0.5 - 0.1;
+              hRoof.castShadow = true;
+              hGroup.add(hRoof);
+              hGroup.position.set(bp.pos.x, -0.35, bp.pos.z);
+              hGroup.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
+              routeGroup.add(hGroup);
+            } else {
+              var bh = 11 + ((j * 13) % 24);
+              var bMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(10 + (j % 5) * 2, bh, 10 + (j % 4) * 2),
+                bldgMaterials[j % bldgMaterials.length]
+              );
+              bMesh.position.set(bp.pos.x, bh / 2 - 0.35, bp.pos.z);
+              bMesh.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
+              bMesh.castShadow = true;
+              bMesh.receiveShadow = true;
+              routeGroup.add(bMesh);
+            }
+          } else {
+            var tg;
+            if (glbTemplates.tree) {
+              tg = glbTemplates.tree.clone(true);
+              tg.traverse(function (n) {
+                n.userData = n.userData || {};
+                n.userData.isGlbProp = true;
+                if (n.isMesh) {
+                  n.castShadow = true;
+                  if (n.material && (n.material.name || "").toLowerCase() === "foliage") {
+                    n.material = leafMat;
+                  }
+                }
+              });
+              var sc = 0.85 + (j % 4) * 0.18;
+              tg.scale.set(sc, sc, sc);
+              tg.rotation.y = (j * 1.7) % (Math.PI * 2);
+            } else {
+              tg = new THREE.Group();
+              var tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 3.2, 7), trunkMat);
+              tr.position.y = 1.6;
+              var crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4 + (j % 3) * 0.5, 0), leafMat);
+              crown.position.y = 4.2;
+              tg.add(tr, crown);
+            }
+            tg.position.set(bp.pos.x, -0.35, bp.pos.z);
+            routeGroup.add(tg);
+          }
+        }
+
+        // Safely apply season/weather AFTER routeGroup & weather particles exist!
+        applySeason();
+        applyLivery();
+      }
+
+      /* ================= INIT THREE.JS ================= */
+      function initThree() {
+        if (typeof THREE === "undefined") {
+          showDiag("未能載入 Three.js 3D 引擎（three.min.js），請確認裝置已連線至互聯網後重新整理。", "THREE is not defined");
+          return false;
+        }
+        var canvas = $("glCanvas");
+        try {
+          renderer = new THREE.WebGLRenderer({
+            canvas: canvas,
+            antialias: true,
+            preserveDrawingBuffer: true,
+            powerPreference: "high-performance"
+          });
+        } catch (e1) {
+          try {
+            renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, preserveDrawingBuffer: true });
+          } catch (e2) {
+            showDiag("瀏覽器無法建立 WebGL 3D 畫面，請在 Chrome 設定開啟「使用圖形加速」。", e2);
+            return false;
+          }
+        }
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.75 : 1.25));
+        renderer.setSize(window.innerWidth, window.innerHeight, false);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.02;
+        renderer.shadowMap.enabled = !!state.highQuality;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+        canvas.addEventListener("webglcontextlost", function (ev) {
+          ev.preventDefault();
+          showToast("3D 畫面暫時中斷，正嘗試恢復…", 3000);
+        });
+        canvas.addEventListener("webglcontextrestored", function () {
+          showToast("3D 畫面已恢復！");
+        });
+
+        scene = new THREE.Scene();
+        camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 2200);
+
+        hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x6b706c, 0.88);
+        scene.add(hemiLight);
+        sunLight = new THREE.DirectionalLight(0xfff5e4, 1.16);
+        sunLight.position.set(125, 165, 95);
+        sunLight.castShadow = !!state.highQuality;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 10;
+        sunLight.shadow.camera.far = 360;
+        sunLight.shadow.camera.left = -75;
+        sunLight.shadow.camera.right = 75;
+        sunLight.shadow.camera.top = 75;
+        sunLight.shadow.camera.bottom = -75;
+        sunLight.shadow.bias = -0.0008;
+        scene.add(sunLight);
+        scene.add(sunLight.target);
+        fillLight = new THREE.DirectionalLight(0xd8ecff, 0.40);
+        fillLight.position.set(-110, 85, -100);
+        scene.add(fillLight);
+        applyQuality();
+
+        // Build weather particles FIRST so applySeason() never sees undefined!
+        buildWeatherParticles();
+
+        // Build trains
+        playerCar1 = buildTrainCar(true, false);
+        playerCar2 = buildTrainCar(false, false);
+        aiTrain = buildTrainCar(true, true);
+        scene.add(playerCar1, playerCar2, aiTrain);
+
+        // Build route & apply season/livery
+        buildRouteWorld();
+        updateTrainsTransform();
+        updateCamera();
+        var cfI = $("cabFrame");
+        if (cfI) cfI.classList.toggle("hidden", state.camMode !== "cab" || state.photoMode);
+        return true;
+      }
+
+      /* ================= TRAIN PLACEMENT ================= */
+      function placeCar(mesh, sVal, laneOff, faceReverse) {
+        if (!mesh || !trackCurve) return;
+        var sp = sampleTrack(sVal, laneOff);
+        mesh.position.copy(sp.pos);
+        var yaw = Math.atan2(sp.tan.x, sp.tan.z) + (faceReverse ? Math.PI : 0);
+        mesh.rotation.set(0, yaw, 0);
+      }
+
+      function updateTrainsTransform() {
+        var isJp = (state.routeId === "jp");
+        if (playerCar1) {
+          // Hide own lead car in cab view so opaque windshield/nose never blocks the driver!
+          playerCar1.visible = (state.camMode !== "cab");
+          placeCar(playerCar1, state.s, -2.2, false);
+        }
+        if (playerCar2) {
+          playerCar2.visible = (!isJp && state.cars === 2);
+          placeCar(playerCar2, state.s - 12.1, -2.2, false);
+        }
+        if (aiTrain) placeCar(aiTrain, state.aiS, 2.2, true);
+      }
+
+      /* ================= CAMERA MODES ================= */
+      function updateCamera() {
+        if (!camera || !trackCurve) return;
+        var rt = ROUTES[state.routeId];
+        var fovMap = { 24: 66, 35: 50, 50: 36, 85: 22, 135: 14 };
+        var desiredFov = state.photoMode ? (fovMap[state.focalMm] || 50) : (state.camMode === "cab" ? 58 : (state.camMode === "platform" ? 26 : 48));
+        if (Math.abs(camera.fov - desiredFov) > 0.2) {
+          camera.fov = desiredFov;
+          camera.updateProjectionMatrix();
+        }
+
+        if (state.camMode === "chase") {
+          var sp = sampleTrack(state.s, -2.2);
+          var baseYaw = Math.atan2(sp.tan.x, sp.tan.z) + Math.PI + state.orbitYaw;
+          var effDist = state.orbitDist + (state.routeId === "jp" ? 6.0 : 0.0);
+          var cx = sp.pos.x + Math.sin(baseYaw) * Math.cos(state.orbitPitch) * effDist;
+          var cy = Math.max(1.2, sp.pos.y + 3.2 + Math.sin(state.orbitPitch) * effDist);
+          var cz = sp.pos.z + Math.cos(baseYaw) * Math.cos(state.orbitPitch) * effDist;
+          camera.position.set(cx, cy, cz);
+          camera.lookAt(sp.pos.x, sp.pos.y + 2.0, sp.pos.z);
+        } else if (state.camMode === "cab") {
+          var noseOff = (state.routeId === "jp" && jpCar1Group) ? 9.8 : 5.4;
+          var cp = sampleTrack(state.s + noseOff, -2.2);
+          // Subtle speed-linked cab sway & rail-joint bobbing + braking pitch
+          var swayAmp = Math.min(0.045, state.speedMs * 0.0024);
+          var swayT = performance.now() * 0.0045;
+          var swayX = Math.sin(swayT) * swayAmp;
+          var bobY = Math.abs(Math.sin(swayT * 1.7)) * swayAmp * 0.45;
+          var camPos = cp.pos.clone().addScaledVector(cp.right, swayX);
+          camera.position.set(camPos.x, camPos.y + 2.22 + bobY, camPos.z);
+          var ahead = sampleTrack(state.s + noseOff + 42, -2.2);
+          camera.lookAt(ahead.pos.x, ahead.pos.y + 1.65 + state.pitchSmooth * 1.2, ahead.pos.z);
+        } else if (state.camMode === "bridge") {
+          if (state.routeId === "jp") {
+            // North side looking south across the seaside track, Shonan ocean & snow-capped Mt. Fuji
+            // Slight upward pitch keeps Mt. Fuji snow cap cleanly below the top speed badge!
+            var jbp = sampleTrack(rt.bridgeS + 14, 28);
+            var jtgt = sampleTrack(rt.bridgeS, 0).pos;
+            camera.position.set(jbp.pos.x, jbp.pos.y + 8.8, jbp.pos.z);
+            camera.lookAt(jtgt.x + 12, jtgt.y + 16.5, jtgt.z + 95);
+          } else {
+            var bp = sampleTrack(rt.bridgeS + 32, -22);
+            var tgt = sampleTrack(state.s, -2.2);
+            var lookMid = sampleTrack(rt.bridgeS, 0).pos.clone().lerp(tgt.pos, 0.35);
+            camera.position.set(bp.pos.x, bp.pos.y + 5.8, bp.pos.z);
+            camera.lookAt(lookMid.x, lookMid.y + 2.0, lookMid.z);
+          }
+        } else if (state.camMode === "overpass") {
+          // Offset slightly so the view frames the station, crossing & oncoming track cleanly
+          var op = sampleTrack(rt.overpassS, -1.8);
+          var lookO = sampleTrack(rt.overpassS - 46, 0);
+          camera.position.set(op.pos.x, op.pos.y + 11.2, op.pos.z);
+          camera.lookAt(lookO.pos.x, lookO.pos.y + 1.4, lookO.pos.z);
+        } else if (state.camMode === "platform") {
+          var st = rt.stations[state.targetStIdx] || rt.stations[0];
+          var pp = sampleTrack(st.s + 26, -6.4);
+          var lookP = sampleTrack(state.s, -2.2);
+          camera.position.set(pp.pos.x, pp.pos.y + 2.4, pp.pos.z);
+          camera.lookAt(lookP.pos.x, lookP.pos.y + 1.8, lookP.pos.z);
+        }
+      }
+
+      /* ================= CAB RAIN DROPLETS & WIPERS ================= */
+      var rainCanvas = $("rainCanvas");
+      var rctx = rainCanvas ? rainCanvas.getContext("2d") : null;
+      var drops = [];
+      for (var di = 0; di < 90; di++) {
+        drops.push({ x: Math.random(), y: Math.random(), r: 1.5 + Math.random() * 2.5, v: 0.08 + Math.random() * 0.22 });
+      }
+      var wiperAngle = 0, wiperDir = 1;
+      var rainCleared = true;
+      function updateRainOverlay(dt) {
+        if (!rctx) return;
+        var w = window.innerWidth, h = window.innerHeight;
+        if (rainCanvas.width !== w || rainCanvas.height !== h) {
+          rainCanvas.width = w;
+          rainCanvas.height = h;
+        }
+        if (!state.rain || state.camMode !== "cab") {
+          if (!rainCleared) { rctx.clearRect(0, 0, w, h); rainCleared = true; }
+          return;
+        }
+        rainCleared = false;
+        rctx.clearRect(0, 0, w, h);
+
+        // Animate wiper blade
+        if (state.wiperLevel > 0) {
+          var wSpeed = state.wiperLevel === 2 ? 3.8 : 1.7;
+          wiperAngle += wiperDir * wSpeed * dt;
+          if (wiperAngle > 1.25) { wiperAngle = 1.25; wiperDir = -1; }
+          if (wiperAngle < -1.25) { wiperAngle = -1.25; wiperDir = 1; }
+        }
+
+        // Draw droplets & clear when wiped
+        var pivX = w * 0.5, pivY = h * 0.96, bladeLen = Math.min(w, h) * 0.72;
+        var bx = pivX + Math.sin(wiperAngle) * bladeLen;
+        var by = pivY - Math.cos(wiperAngle) * bladeLen;
+        rctx.fillStyle = "rgba(210, 232, 255, 0.55)";
+        for (var i = 0; i < drops.length; i++) {
+          var d = drops[i];
+          d.y += d.v * dt;
+          if (d.y > 1.05) { d.y = -0.02; d.x = Math.random(); }
+          var px = d.x * w, py = d.y * h;
+          if (state.wiperLevel > 0) {
+            var dx = px - pivX, dy = py - pivY;
+            var len = Math.hypot(dx, dy);
+            if (len < bladeLen) {
+              var ang = Math.atan2(dx, -dy);
+              if (Math.abs(ang - wiperAngle) < 0.08) {
+                d.y = -0.05;
+                continue;
+              }
+            }
+          }
+          rctx.beginPath();
+          rctx.ellipse(px, py, d.r, d.r * 2.1, 0, 0, Math.PI * 2);
+          rctx.fill();
+        }
+        // Draw blade
+        rctx.strokeStyle = "rgba(25, 30, 38, 0.88)";
+        rctx.lineWidth = 6;
+        rctx.lineCap = "round";
+        rctx.beginPath();
+        rctx.moveTo(pivX, pivY);
+        rctx.lineTo(bx, by);
+        rctx.stroke();
+      }
+
+      /* ================= PHOTO CAPTURE WITH FILTERS + LIGHT TRAILS + WATERMARK ================= */
+      var trailCanvas = document.createElement("canvas");
+      var trailCtx = trailCanvas.getContext("2d");
+      var capturingTrail = false;
+
+      function updatePhotoFrameRect() {
+        var pf = $("photoFrame");
+        if (!pf || !state.photoMode) return;
+        var vw = window.innerWidth, vh = window.innerHeight - 150;
+        var ratioMap = { "3:2": 1.5, "16:9": 16 / 9, "1:1": 1, "9:16": 9 / 16 };
+        var ar = ratioMap[state.aspect] || 1.5;
+        var fw = vw * 0.84, fh = fw / ar;
+        if (fh > vh * 0.78) { fh = vh * 0.78; fw = fh * ar; }
+        pf.style.width = Math.round(fw) + "px";
+        pf.style.height = Math.round(fh) + "px";
+        ["gv1", "gv2", "gh1", "gh2"].forEach(function (id) {
+          var el = $(id);
+          if (el) el.style.display = state.showGrid ? "block" : "none";
+        });
+        var vig = $("vignetteLayer");
+        if (vig) vig.style.opacity = state.fstop === 1.4 ? "0.7" : (state.fstop === 2.8 ? "0.32" : "0.08");
+        var lbl = $("photoInfoLabel");
+        if (lbl) lbl.textContent = state.focalMm + "mm · f/" + state.fstop + " · " + state.shutter + "s";
+      }
+
+      function projectInView(vec3) {
+        if (!vec3 || !camera) return null;
+        var v = vec3.clone().project(camera);
+        if (v.z < -1 || v.z > 1) return null;
+        return { x: v.x, y: v.y, inside: (Math.abs(v.x) <= 0.92 && Math.abs(v.y) <= 0.92) };
+      }
+
+      function gradePhotoComposition() {
+        var pts = 45;
+        var tags = [];
+        if (playerCar1 && state.camMode !== "cab") {
+          var pNdc = projectInView(playerCar1.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
+          if (pNdc && pNdc.inside) {
+            pts += 20;
+            // Rule of thirds golden zone (~ ±0.33)
+            var dThird = Math.min(Math.abs(Math.abs(pNdc.x) - 0.33), Math.abs(Math.abs(pNdc.y) - 0.33));
+            if (dThird < 0.22) { pts += 12; tags.push("三分構圖"); }
+          }
+        } else if (state.camMode === "cab") {
+          pts += 22; tags.push("駕駛視角");
+        }
+        if (aiTrain) {
+          var aNdc = projectInView(aiTrain.position.clone().add(new THREE.Vector3(0, 1.8, 0)));
+          var meetD = Math.min(forwardDist(state.s, state.aiS), forwardDist(state.aiS, state.s));
+          if ((aNdc && aNdc.inside) || meetD < 38) { pts += 18; tags.push("雙車會車"); }
+        }
+        var fNdc = projectInView(landmarkAnchors.fuji);
+        var eNdc = projectInView(landmarkAnchors.enoshima);
+        var tNdc = projectInView(landmarkAnchors.torii);
+        if (fNdc && fNdc.inside) { pts += 16; tags.push("富士山同框"); }
+        else if (eNdc && eNdc.inside) { pts += 12; tags.push("江之島海景"); }
+        else if (tNdc && tNdc.inside) { pts += 14; tags.push("鳥居同框"); }
+        if (state.shutter === "1/15") { pts += 12; tags.push("光軌慢門"); }
+        if (state.timeMode !== "day" || state.rain || state.season === "spring") { pts += 8; tags.push("光影氛圍"); }
+
+        var grade = pts >= 85 ? "S" : (pts >= 68 ? "A" : "B");
+        var bonus = grade === "S" ? 100 : (grade === "A" ? 60 : 30);
+        return { grade: grade, score: Math.min(100, pts), bonus: bonus, tags: tags };
+      }
+
+      function finalizePhotoExport(srcCanvas) {
+        var ratioMap = { "3:2": 1.5, "16:9": 16 / 9, "1:1": 1, "9:16": 9 / 16 };
+        var ar = ratioMap[state.aspect] || 1.5;
+        var sw = srcCanvas.width, sh = srcCanvas.height;
+        var cw = sw, ch = Math.round(sw / ar);
+        if (ch > sh) { ch = sh; cw = Math.round(sh * ar); }
+        var sx = Math.round((sw - cw) / 2), sy = Math.round((sh - ch) / 2);
+
+        var outW = 1200, outH = Math.round(1200 / ar);
+        var barH = 74;
+        var out = document.createElement("canvas");
+        out.width = outW; out.height = outH + barH;
+        var ctx = out.getContext("2d");
+
+        var fltCss = state.filter === "warm" ? "sepia(0.28) saturate(1.25) contrast(1.06)" :
+                     state.filter === "teal" ? "contrast(1.12) saturate(0.88) hue-rotate(-10deg)" :
+                     state.filter === "soft" ? "brightness(1.08) contrast(0.92) saturate(1.05)" :
+                     state.filter === "bw"   ? "grayscale(1) contrast(1.28)" : "none";
+        ctx.filter = fltCss;
+        ctx.drawImage(srcCanvas, sx, sy, cw, ch, 0, 0, outW, outH);
+        ctx.filter = "none";
+
+        var photoEval = gradePhotoComposition();
+        state.score += photoEval.bonus;
+
+        // Watermark bar with AI composition grade badge
+        ctx.fillStyle = "#faf8f4";
+        ctx.fillRect(0, outH, outW, barH);
+        ctx.fillStyle = "#17202e";
+        ctx.font = "bold 25px sans-serif";
+        var rt = ROUTES[state.routeId];
+        ctx.fillText((rt.photoTitle || "鐵道風景攝影") + " · " + rt.name + "  [" + photoEval.grade + "級構圖]", 26, outH + 45);
+        ctx.fillStyle = "#5a6678";
+        ctx.font = "600 20px sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText(state.focalMm + "mm  f/" + state.fstop + "  " + state.shutter + "s  [" + state.aspect + "]", outW - 26, outH + 44);
+
+        var url = out.toDataURL("image/png");
+        state.album.unshift({
+          url: url,
+          label: "[" + photoEval.grade + "級] " + rt.name + (photoEval.tags.length ? " · " + photoEval.tags[0] : "")
+        });
+        $("albumCount").textContent = String(state.album.length);
+        renderAlbum();
+
+        // Check photography missions
+        if (state.camMode === "bridge" || state.camMode === "overpass") completeMission("bridgeShot");
+        if (state.rain || state.season === "winter" || state.timeMode !== "day") completeMission("weatherShot");
+        if (state.shutter === "1/15") completeMission("trailShot");
+
+        var tagSummary = photoEval.tags.length ? "（" + photoEval.tags.slice(0, 2).join("＋") + "）" : "";
+        showToast("📸 " + photoEval.grade + " 級攝影評分！+" + photoEval.bonus + " 分" + tagSummary, 2800);
+      }
+
+      function takePhoto() {
+        if (!renderer || capturingTrail) return;
+        sfxShutter();
+        var fl = $("shutterFlash");
+        fl.classList.add("on");
+        setTimeout(function () { fl.classList.remove("on"); }, 140);
+
+        if (state.shutter === "1/15") {
+          capturingTrail = true;
+          var glc = $("glCanvas");
+          trailCanvas.width = glc.width; trailCanvas.height = glc.height;
+          trailCtx.globalAlpha = 1;
+          trailCtx.drawImage(glc, 0, 0);
+          var count = 0;
+          var iv = setInterval(function () {
+            count++;
+            trailCtx.globalAlpha = 0.24;
+            trailCtx.drawImage(glc, 0, 0);
+            if (count >= 10) {
+              clearInterval(iv);
+              capturingTrail = false;
+              finalizePhotoExport(trailCanvas);
+            }
+          }, 55);
+        } else {
+          finalizePhotoExport($("glCanvas"));
+        }
+      }
+
+      /* ================= MISSIONS & UNLOCKS ================= */
+      function completeMission(id) {
+        if (state.missions[id]) return;
+        state.missions[id] = true;
+        if (state.missions.perfectStop && state.missions.meetTrain) {
+          state.unlocked.classic = true;
+          showToast("🎉 已解鎖隱藏塗裝：初代輕鐵經典橙白！", 3000);
+        }
+        if (state.missions.bridgeShot && state.missions.weatherShot) {
+          state.unlocked.xmas = true;
+          showToast("🎄 已解鎖隱藏塗裝：聖誕燈飾限定專列！", 3000);
+        }
+        renderMissions();
+      }
+      function renderMissions() {
+        var box = $("missionList");
+        if (!box) return;
+        box.innerHTML = MISSIONS_DEF.map(function (m) {
+          var done = state.missions[m.id];
+          return '<div class="mission-item ' + (done ? "done" : "") + '">' +
+            '<div><strong>' + (done ? "✅ " : "⬜ ") + m.title + '</strong><br/>' +
+            '<span style="color:var(--muted);font-size:11.5px;">' + m.desc + '</span></div>' +
+            '<span style="font-weight:800;color:' + (done ? "#5ef0b4" : "var(--muted)") + ';">' + (done ? "完成" : "進行中") + '</span></div>';
+        }).join("");
+        var cBtn = $("liveryClassicBtn"), xBtn = $("liveryXmasBtn");
+        if (cBtn) cBtn.textContent = (state.unlocked.classic ? "🧡 " : "🔒 ") + "初代橙白";
+        if (xBtn) xBtn.textContent = (state.unlocked.xmas ? "🎄 " : "🔒 ") + "聖誕燈飾";
+      }
+
+      function renderAlbum() {
+        var empty = $("albumEmpty"), grid = $("albumGrid");
+        if (!empty || !grid) return;
+        empty.style.display = state.album.length ? "none" : "block";
+        grid.innerHTML = state.album.map(function (item, idx) {
+          return '<div class="album-card"><img src="' + item.url + '" alt="photo"/>' +
+            '<div class="album-meta"><span>' + item.label + '</span>' +
+            '<a download="lightrail-' + (idx + 1) + '.png" href="' + item.url + '" style="color:var(--gold);text-decoration:none;font-weight:800;">下載</a></div></div>';
+        }).join("");
+      }
+
+      /* ================= HUD & NOTCH LOGIC ================= */
+      function notchLabel(n) {
+        if (n === -5) return "EB 急煞";
+        if (n < 0) return "B" + Math.abs(n) + " 煞車";
+        if (n === 0) return "N 滑行";
+        return "P" + n + " 加速";
+      }
+      function updateHud() {
+        var rt = ROUTES[state.routeId];
+        var st = rt.stations[state.targetStIdx] || rt.stations[0];
+        var dist = forwardDist(state.s, st.s);
+        var kmh = Math.round(state.speedMs * 3.6);
+
+        $("speedNum").textContent = String(kmh);
+        var nb = $("notchBadge");
+        nb.textContent = notchLabel(state.notch);
+        nb.className = "notch-badge " + (state.notch > 0 ? "power" : (state.notch < 0 ? "brake" : ""));
+        $("limitSign").textContent = String(st.limit);
+        $("nextStation").textContent = "下一站：" + st.name;
+        $("nextDist").textContent = Math.round(dist) + "m";
+        $("doorStatus").textContent = "車門：" + (state.doorOpen ? "已開" : "已關");
+        $("routeBadge").textContent = state.destText;
+        $("scoreNum").textContent = String(state.score);
+        $("comboNum").textContent = String(state.combo);
+
+        // Timetable ETA & Passenger Comfort HUD
+        var etaEl = $("etaText"), comfEl = $("comfortText");
+        if (etaEl) {
+          var sec = Math.round(state.etaSec);
+          etaEl.textContent = sec >= 0 ? ("⏱️ 準點 +" + sec + "s") : ("⏱️ 延誤 " + sec + "s");
+          etaEl.style.color = sec >= 0 ? "#8cd4ff" : "#ff9b85";
+        }
+        if (comfEl) {
+          var cPct = Math.round(state.comfort);
+          comfEl.textContent = (cPct >= 80 ? "😊 舒適 " : (cPct >= 55 ? "😐 舒適 " : "😣 搖晃 ")) + cPct + "%";
+          comfEl.style.color = cPct >= 80 ? "#7ae5be" : (cPct >= 55 ? "#ffd166" : "#ff8585");
+        }
+
+        // Driver Cab Analog Speedometer & Master Controller Lever
+        var cabNeedle = $("cabNeedle");
+        if (cabNeedle) {
+          var ang = -125 + Math.min(80, kmh) * (250 / 80);
+          cabNeedle.setAttribute("transform", "rotate(" + ang.toFixed(1) + " 50 54)");
+        }
+        var cabDialTxt = $("cabDialText");
+        if (cabDialTxt) cabDialTxt.textContent = String(kmh);
+        var cabLever = $("cabLeverThumb");
+        if (cabLever) {
+          // notch +4 (top 2px) -> 0 (24px) -> -5 EB (bottom 46px)
+          var topPx = Math.round(24 - state.notch * (state.notch >= 0 ? 5.5 : 4.4));
+          cabLever.style.top = Math.max(2, Math.min(46, topPx)) + "px";
+        }
+        var cabDoorL = $("cabDoorLamp"), cabAtsL = $("cabAtsLamp");
+        if (cabDoorL) {
+          cabDoorL.textContent = state.doorOpen ? "開門中" : "戶閉";
+          cabDoorL.className = "cab-lamp " + (state.doorOpen ? "warn" : "ok");
+        }
+        if (cabAtsL) {
+          var overSpd = kmh > (st.limit + 5);
+          cabAtsL.textContent = overSpd ? "ATS 超速" : (state.sigGo ? "ATS 正常" : "注意紅燈");
+          cabAtsL.className = "cab-lamp " + (overSpd || !state.sigGo ? "warn" : "ok");
+        }
+
+        // Signal status near crossing
+        var cDist = signedDelta(state.s, rt.crossingS);
+        var sp = $("signalPill"), sg = $("signalGlyph"), stTxt = $("signalText");
+        sp.style.display = "inline-flex";
+        sp.className = "signal-pill " + (state.sigGo ? "go" : "stop");
+        sg.textContent = state.sigGo ? "│" : "─";
+        if (state.sigPhase === "clearing") {
+          stTxt.textContent = "清空路口";
+        } else if (cDist > -15 && cDist < 130) {
+          stTxt.textContent = state.sigGo ? "通行" : "停車讓車";
+        } else {
+          stTxt.textContent = state.sigGo ? "前方通行" : "路口紅燈";
+        }
+
+        // Oncoming radar
+        var meetD = Math.min(forwardDist(state.s, state.aiS), forwardDist(state.aiS, state.s));
+        var rp = $("radarPill");
+        if (meetD < 180) {
+          rp.style.display = "inline-flex";
+          $("radarText").textContent = "對頭車 " + Math.round(meetD) + "m";
+        } else {
+          rp.style.display = "none";
+        }
+
+        // Stop gauge when within 90m of target station
+        var sgBox = $("stopGauge");
+        var delta = signedDelta(state.s, st.s);
+        if (delta > -15 && delta < 90) {
+          sgBox.classList.remove("hidden");
+          $("sgStation").textContent = "🎯 停靠：" + st.name;
+          $("sgDist").textContent = "距離 " + (delta >= 0 ? delta.toFixed(1) : ("超過 " + Math.abs(delta).toFixed(1))) + "m";
+          var pct = Math.max(0, Math.min(100, 50 + (-delta / 45) * 50));
+          $("sgPin").style.left = pct + "%";
+        } else {
+          sgBox.classList.add("hidden");
+        }
+      }
+
+      /* ================= BIND ALL UI FIRST (SO BUTTONS ALWAYS WORK!) ================= */
+      function bindUI() {
+        $("diagCloseBtn").addEventListener("click", function () { $("diagBox").classList.add("hidden"); });
+
+        // View mode switcher
+        document.querySelectorAll("#viewBar .tab-btn").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            document.querySelectorAll("#viewBar .tab-btn").forEach(function (b) { b.classList.remove("active"); });
+            btn.classList.add("active");
+            state.camMode = btn.dataset.cam;
+            var isSpotter = (state.camMode === "bridge" || state.camMode === "overpass" || state.camMode === "platform");
+            $("spotterBar").classList.toggle("hidden", !isSpotter);
+            var wb = $("wiperBtn");
+            if (wb) wb.style.display = (state.rain && state.camMode === "cab") ? "inline-flex" : "none";
+            var cf = $("cabFrame");
+            if (cf) cf.classList.toggle("hidden", state.camMode !== "cab" || state.photoMode);
+            updateTrainsTransform();
+            updateCamera();
+          });
+        });
+
+        // Spotter shortcuts
+        $("warpBridgeBtn").addEventListener("click", function () {
+          var rt = ROUTES[state.routeId];
+          var anchor = state.camMode === "overpass" ? rt.overpassS :
+                       (state.camMode === "platform" ? rt.stations[state.targetStIdx].s : rt.bridgeS);
+          state.s = wrapS(anchor - 90);
+          state.speedMs = 11.5;
+          state.autoWaitTimer = 0;
+          syncTargetStation();
+          state.autoDrive = true;
+          $("autoBtn").classList.add("active");
+          updateTrainsTransform();
+          updateCamera();
+          showToast("⏩ 已傳送列車至機位前 90m，準備構圖！");
+        });
+        $("arrangeMeetBtn").addEventListener("click", function () {
+          var rt = ROUTES[state.routeId];
+          var anchor = state.camMode === "overpass" ? rt.overpassS : rt.bridgeS;
+          state.s = wrapS(anchor - 45);
+          state.aiS = wrapS(anchor + 45);
+          state.speedMs = 9.5;
+          state.aiSpeedMs = 9.5;
+          state.autoWaitTimer = 0;
+          syncTargetStation();
+          state.autoDrive = true;
+          $("autoBtn").classList.add("active");
+          updateTrainsTransform();
+          updateCamera();
+          showToast("⚡ 已安排雙車即將於機位正前方會車！");
+        });
+
+        // Throttle controls
+        $("accelBtn").addEventListener("click", function () {
+          if (state.doorOpen) { showToast("請先關門先可開車！"); return; }
+          state.autoDrive = false; $("autoBtn").classList.remove("active");
+          state.notch = Math.min(4, state.notch + 1);
+          updateHud();
+        });
+        $("coastBtn").addEventListener("click", function () {
+          state.autoDrive = false; $("autoBtn").classList.remove("active");
+          state.notch = 0;
+          updateHud();
+        });
+        $("brakeBtn").addEventListener("click", function () {
+          state.autoDrive = false; $("autoBtn").classList.remove("active");
+          state.notch = Math.max(-4, state.notch - 1);
+          updateHud();
+        });
+        $("ebBtn").addEventListener("click", function () {
+          state.autoDrive = false; $("autoBtn").classList.remove("active");
+          state.notch = -5;
+          showToast("🔴 緊急煞車！");
+          updateHud();
+        });
+        $("hornBtn").addEventListener("click", function () {
+          sfxHorn();
+          showToast("🔔 噹噹！（響咹提示）", 1200);
+        });
+        $("doorBtn").addEventListener("click", function () {
+          if (state.speedMs > 0.3) { showToast("列車未完全停定，不可開門！"); return; }
+          state.doorOpen = !state.doorOpen;
+          $("doorBtn").textContent = state.doorOpen ? "🚪 關門" : "🚪 開門";
+          sfxDoor(state.doorOpen);
+          if (state.doorOpen) {
+            state.notch = 0;
+            // Score stop precision once per station approach
+            var rt = ROUTES[state.routeId];
+            var st = rt.stations[state.targetStIdx];
+            var err = Math.abs(signedDelta(state.s, st.s));
+            var stopKey = state.routeId + "_" + state.targetStIdx;
+            if (err <= 10 && state.lastStopKey !== stopKey) {
+              state.lastStopKey = stopKey;
+              var extraBonus = 0;
+              var bonusTxt = "";
+              if (state.etaSec >= -3) { extraBonus += 80; bonusTxt += " 準點+80"; }
+              if (state.comfort >= 90) { extraBonus += 50; bonusTxt += " 舒適+50"; }
+              state.score += extraBonus;
+              if (err <= 1.8) {
+                state.score += 200; state.combo += 1; sfxPerfect();
+                completeMission("perfectStop");
+                showToast("🏆 PERFECT 停站！誤差 " + err.toFixed(1) + "m (+200" + bonusTxt + ")", 2800);
+              } else if (err <= 4.5) {
+                state.score += 120; state.combo += 1;
+                completeMission("perfectStop");
+                showToast("✨ GREAT 停站！誤差 " + err.toFixed(1) + "m (+120" + bonusTxt + ")", 2600);
+              } else {
+                state.score += 60; state.combo = 1;
+                showToast("👍 GOOD 停站！誤差 " + err.toFixed(1) + "m (+60" + bonusTxt + ")", 2400);
+              }
+              speakStation(st.name);
+              state.targetStIdx = (state.targetStIdx + 1) % rt.stations.length;
+              var nextSt = rt.stations[state.targetStIdx];
+              state.etaSec = Math.max(18, Math.round(forwardDist(state.s, nextSt.s) / 9.5) + 6);
+            }
+          }
+          updateHud();
+        });
+        $("wiperBtn").addEventListener("click", function () {
+          state.wiperLevel = (state.wiperLevel + 1) % 3;
+          $("wiperBtn").textContent = "🧹 水撥：" + (state.wiperLevel === 0 ? "關" : (state.wiperLevel === 1 ? "慢" : "快"));
+        });
+        $("autoBtn").addEventListener("click", function () {
+          state.autoDrive = !state.autoDrive;
+          $("autoBtn").classList.toggle("active", state.autoDrive);
+          if (state.autoDrive && state.doorOpen) {
+            state.doorOpen = false;
+            $("doorBtn").textContent = "🚪 開門";
+          }
+          showToast(state.autoDrive ? "🚆 自動駕駛已開啟（可專心睇風景／構圖）" : "已切回手動駕駛");
+        });
+        $("soundBtn").addEventListener("click", function () {
+          state.soundOn = !state.soundOn;
+          $("soundBtn").textContent = state.soundOn ? "🔊" : "🔇";
+          if (state.soundOn) sfxHorn();
+          syncBgm();
+          showToast(state.soundOn ? "🔊 已開啟音效與路線音樂" : "🔇 已靜音", 1400);
+        });
+
+        // Modals
+        $("envBtn").addEventListener("click", function () { $("envModal").classList.remove("hidden"); });
+        $("missionBtn").addEventListener("click", function () { renderMissions(); $("missionModal").classList.remove("hidden"); });
+        $("albumBtn").addEventListener("click", function () { renderAlbum(); $("albumModal").classList.remove("hidden"); });
+        document.querySelectorAll("[data-close]").forEach(function (b) {
+          b.addEventListener("click", function () { $(b.dataset.close).classList.add("hidden"); });
+        });
+        document.querySelectorAll(".modal-bg").forEach(function (bg) {
+          bg.addEventListener("click", function (ev) { if (ev.target === bg) bg.classList.add("hidden"); });
+        });
+        $("unlockAllBtn").addEventListener("click", function () {
+          state.unlocked.classic = true;
+          state.unlocked.xmas = true;
+          renderMissions();
+          showToast("🔓 已解鎖「初代橙白」與「聖誕燈飾」塗裝！");
+        });
+
+        // Route / Season / Time / Rain / Consist / Livery / Dest
+        function switchRoute(nextRoute) {
+          if (!ROUTES[nextRoute]) return;
+          state.routeId = nextRoute;
+          document.querySelectorAll("#routeRow .chip").forEach(function (x) {
+            x.classList.toggle("active", x.dataset.route === nextRoute);
+          });
+          // Auto-switch livery to authentic theme if user was on default HK/JP livery
+          if (nextRoute === "jp" && state.livery === "modern") state.livery = "jp";
+          else if (nextRoute === "hk" && state.livery === "jp") state.livery = "modern";
+          document.querySelectorAll("#liveryRow .chip").forEach(function (x) {
+            x.classList.toggle("active", x.dataset.livery === state.livery);
+          });
+          state.s = nextRoute === "jp" ? 535 : 20;
+          state.aiS = nextRoute === "jp" ? 650 : 680;
+          state.targetStIdx = 0;
+          syncTargetStation();
+          state.lastStopKey = "";
+          state.autoWaitTimer = 0;
+          state.sigPhase = "train_go";
+          state.sigTimer = 0;
+          state.sigGo = true;
+          var rt = ROUTES[state.routeId];
+          state.destText = rt.destList[0];
+          $("camBridgeBtn").textContent = rt.bridgeLabel;
+          $("camOverpassBtn").textContent = rt.overpassLabel;
+          $("quickRouteBtn").textContent = rt.shortLabel;
+          renderDestButtons();
+
+        // Graphics quality toggle (real-time shadows vs mobile power-saving)
+        document.querySelectorAll("#qualityRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            state.highQuality = (c.dataset.hq === "1");
+            applyQuality();
+            showToast(state.highQuality ? "✨ 已開啟高畫質即時陰影" : "⚡ 已切換手機省電流暢模式", 1600);
+          });
+        });
+          buildRouteWorld();
+          swapActiveTrainMeshes();
+          stopAnnouncement();
+          syncBgm();
+          updateCamera();
+          updateHud();
+          showToast("🗺️ 已切換至：" + rt.name + "（" + state.destText + "）", 2600);
+        }
+
+        $("quickRouteBtn").addEventListener("click", function () {
+          switchRoute(state.routeId === "hk" ? "jp" : "hk");
+        });
+        document.querySelectorAll("#routeRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            switchRoute(c.dataset.route);
+          });
+        });
+        document.querySelectorAll("#seasonRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#seasonRow .chip").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.season = c.dataset.season;
+            applySeason();
+          });
+        });
+        document.querySelectorAll("#timeRow .chip[data-time]").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#timeRow .chip[data-time]").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.timeMode = c.dataset.time;
+            applyTimeLighting();
+          });
+        });
+        $("rainToggleBtn").addEventListener("click", function () {
+          state.rain = !state.rain;
+          $("rainToggleBtn").textContent = state.rain ? "🌧️ 陣雨：開" : "🌧️ 陣雨：關";
+          $("rainToggleBtn").classList.toggle("active", state.rain);
+          applySeason();
+          if (state.rain && state.camMode !== "cab") showToast("切換去「駕駛室」可睇擋風玻璃雨珠同開水撥！", 2600);
+        });
+        document.querySelectorAll("#consistRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#consistRow .chip").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.cars = Number(c.dataset.cars);
+            applyLivery();
+            updateTrainsTransform();
+          });
+        });
+        document.querySelectorAll("#liveryRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            var lv = c.dataset.livery;
+            if ((lv === "classic" || lv === "xmas") && !state.unlocked[lv]) {
+              showToast("請完成任務或喺「🏆 任務」視窗一鍵解鎖此塗裝！");
+              return;
+            }
+            document.querySelectorAll("#liveryRow .chip").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.livery = lv;
+            applyLivery();
+          });
+        });
+        renderDestButtons();
+
+        // Graphics quality toggle (real-time shadows vs mobile power-saving)
+        document.querySelectorAll("#qualityRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            state.highQuality = (c.dataset.hq === "1");
+            applyQuality();
+            showToast(state.highQuality ? "✨ 已開啟高畫質即時陰影" : "⚡ 已切換手機省電流暢模式", 1600);
+          });
+        });
+
+        // Photo viewfinder controls
+        $("photoBtn").addEventListener("click", function () {
+          state.photoMode = true;
+          $("photoUi").classList.remove("hidden");
+          $("mainTopBar").style.display = "none";
+          $("mainBottomBar").style.display = "none";
+          $("centerHud").style.display = "none";
+          $("spotterBar").classList.add("hidden");
+          var cfE = $("cabFrame");
+          if (cfE) cfE.classList.add("hidden");
+          updatePhotoFrameRect();
+          updateCamera();
+        });
+        $("photoExitBtn").addEventListener("click", function () {
+          state.photoMode = false;
+          state.paused = false;
+          $("photoPauseBtn").textContent = "⏸️ 定格";
+          $("photoUi").classList.add("hidden");
+          $("mainTopBar").style.display = "flex";
+          $("mainBottomBar").style.display = "flex";
+          $("centerHud").style.display = "flex";
+          var isSpotter = (state.camMode === "bridge" || state.camMode === "overpass" || state.camMode === "platform");
+          $("spotterBar").classList.toggle("hidden", !isSpotter);
+          var cfX = $("cabFrame");
+          if (cfX) cfX.classList.toggle("hidden", state.camMode !== "cab");
+          updateCamera();
+        });
+        $("photoPauseBtn").addEventListener("click", function () {
+          state.paused = !state.paused;
+          $("photoPauseBtn").textContent = state.paused ? "▶️ 繼續行車" : "⏸️ 定格";
+        });
+        $("photoGridBtn").addEventListener("click", function () {
+          state.showGrid = !state.showGrid;
+          $("photoGridBtn").classList.toggle("active", state.showGrid);
+          updatePhotoFrameRect();
+        });
+        document.querySelectorAll("#focalRow .chip").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#focalRow .chip").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.focalMm = Number(c.dataset.mm);
+            updatePhotoFrameRect(); updateCamera();
+          });
+        });
+        document.querySelectorAll("#aspectRow .chip[data-ar]").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#aspectRow .chip[data-ar]").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.aspect = c.dataset.ar;
+            updatePhotoFrameRect();
+          });
+        });
+        document.querySelectorAll("#aspectRow .chip[data-shutter]").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#aspectRow .chip[data-shutter]").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.shutter = c.dataset.shutter;
+            updatePhotoFrameRect();
+          });
+        });
+        document.querySelectorAll("#filterRow .chip[data-flt]").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#filterRow .chip[data-flt]").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.filter = c.dataset.flt;
+          });
+        });
+        document.querySelectorAll("#filterRow .chip[data-fstop]").forEach(function (c) {
+          c.addEventListener("click", function () {
+            document.querySelectorAll("#filterRow .chip[data-fstop]").forEach(function (x) { x.classList.remove("active"); });
+            c.classList.add("active");
+            state.fstop = Number(c.dataset.fstop);
+            updatePhotoFrameRect();
+          });
+        });
+        $("shutterBtn").addEventListener("click", takePhoto);
+
+        // Orbit drag on chase camera
+        var drag = { on: false, x: 0, y: 0 };
+        var glc = $("glCanvas");
+        glc.addEventListener("pointerdown", function (e) {
+          drag.on = true; drag.x = e.clientX; drag.y = e.clientY;
+        });
+        window.addEventListener("pointermove", function (e) {
+          if (!drag.on || state.camMode !== "chase") return;
+          var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+          drag.x = e.clientX; drag.y = e.clientY;
+          state.orbitYaw -= dx * 0.006;
+          state.orbitPitch = Math.max(0.06, Math.min(0.85, state.orbitPitch + dy * 0.005));
+        });
+        window.addEventListener("pointerup", function () { drag.on = false; });
+
+        // Mouse wheel zoom & two-finger pinch zoom on chase camera
+        glc.addEventListener("wheel", function (e) {
+          if (state.camMode !== "chase") return;
+          e.preventDefault();
+          state.orbitDist = Math.max(12, Math.min(42, state.orbitDist + e.deltaY * 0.015));
+        }, { passive: false });
+        var pinchDist = 0;
+        glc.addEventListener("touchstart", function (e) {
+          if (e.touches.length === 2) {
+            pinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+          }
+        }, { passive: true });
+        glc.addEventListener("touchmove", function (e) {
+          if (e.touches.length === 2 && state.camMode === "chase") {
+            var nd = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+            if (pinchDist > 0) {
+              state.orbitDist = Math.max(12, Math.min(42, state.orbitDist - (nd - pinchDist) * 0.06));
+            }
+            pinchDist = nd;
+          }
+        }, { passive: true });
+
+        // Keyboard shortcuts (PC convenience)
+        window.addEventListener("keydown", function (e) {
+          if (e.code === "ArrowUp" || e.code === "KeyW") $("accelBtn").click();
+          if (e.code === "ArrowDown" || e.code === "KeyS") $("brakeBtn").click();
+          if (e.code === "Space") { e.preventDefault(); $("hornBtn").click(); }
+          if (e.code === "KeyD") $("doorBtn").click();
+          if (e.code === "KeyP") { if (state.photoMode) takePhoto(); else $("photoBtn").click(); }
+        });
+
+        window.addEventListener("resize", function () {
+          if (renderer && camera) {
+            renderer.setSize(window.innerWidth, window.innerHeight, false);
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+          }
+          updatePhotoFrameRect();
+        });
+      }
+
+      /* ================= MAIN LOOP ================= */
+      var lastTime = performance.now();
+      function animate(now) {
+        requestAnimationFrame(animate);
+        var dt = Math.min(0.05, (now - lastTime) / 1000);
+        lastTime = now;
+
+        if (!state.paused && trackCurve) {
+          var rt = ROUTES[state.routeId];
+
+          // Crossroad cars + 3-phase signal cycle ("train_go" -> "cars_go" -> "clearing" -> "train_go")
+          // Track bed half-width = 4.3m, car half-length = 1.9m -> |offset| < 7.2m overlaps the crossing zone
+          var RAIL_CLEAR_HALF = 7.6;
+          var CAR_STOP_DIST = 9.6; // stopped bumper sits at 7.7m, right behind white stop line
+          var ROAD_WRAP = 27.0;
+
+          state.sigTimer += dt;
+          var carsCanCross = (state.sigPhase === "cars_go");
+          var anyCarOnRail = false;
+
+          for (var ci = 0; ci < roadCars.length; ci++) {
+            var rc = roadCars[ci];
+            var curSpd = rc.speed;
+            var signedPos = rc.offset * rc.dir; // negative = approaching crossing, positive = past crossing
+            var inRailZone = (Math.abs(rc.offset) < RAIL_CLEAR_HALF);
+
+            if (carsCanCross) {
+              // Cars have right of way: drive continuously across and wrap around edge
+              rc.offset += rc.dir * curSpd * dt;
+            } else if (inRailZone) {
+              // Car is STILL on/near the rails: NEVER freeze on tracks — drive forward to clear!
+              rc.offset += rc.dir * (curSpd * 1.18) * dt;
+            } else if (signedPos <= -RAIL_CLEAR_HALF) {
+              // Approaching from before the crossing: pull up to stop line and HOLD firmly
+              var stopOffset = -rc.dir * CAR_STOP_DIST;
+              var signedToStop = (stopOffset - rc.offset) * rc.dir;
+              if (signedToStop > 0) {
+                var step = curSpd * dt;
+                if (step >= signedToStop) {
+                  rc.offset = stopOffset;
+                } else {
+                  rc.offset += rc.dir * step;
+                }
+              }
+              // If already between stop line and rail zone (signedToStop <= 0), hold still!
+            } else {
+              // Already past crossing -> drive off road cleanly and re-enter from far side
+              rc.offset += rc.dir * curSpd * dt;
+            }
+
+            // Wrap car seamlessly back to far entrance when leaving road edge
+            if (rc.dir === 1 && rc.offset > ROAD_WRAP) rc.offset = -ROAD_WRAP;
+            if (rc.dir === -1 && rc.offset < -ROAD_WRAP) rc.offset = ROAD_WRAP;
+
+            if (Math.abs(rc.offset) < RAIL_CLEAR_HALF) anyCarOnRail = true;
+
+            rc.mesh.position.copy(rc.center)
+              .addScaledVector(rc.right, rc.offset)
+              .addScaledVector(rc.tan, rc.laneZ);
+          }
+
+          // Advance traffic signal safely (only switch to train_go when rails are clear)
+          if (state.sigPhase === "train_go" && state.sigTimer >= 12) {
+            state.sigPhase = "cars_go";
+            state.sigTimer = 0;
+            state.sigGo = false;
+          } else if (state.sigPhase === "cars_go" && state.sigTimer >= 8) {
+            state.sigPhase = "clearing";
+            state.sigTimer = 0;
+            state.sigGo = false;
+          } else if (state.sigPhase === "clearing" && (!anyCarOnRail || state.sigTimer >= 4.0)) {
+            state.sigPhase = "train_go";
+            state.sigTimer = 0;
+            state.sigGo = true;
+          }
+          if (signalGlyphMesh && signalGoMat && signalStopMat) {
+            signalGlyphMesh.material = state.sigGo ? signalGoMat : signalStopMat;
+          }
+
+          // Player train physics
+          var st = rt.stations[state.targetStIdx] || rt.stations[0];
+          var maxMs = (st.limit || 50) / 3.6;
+
+          if (state.autoDrive) {
+            var distSt = signedDelta(state.s, st.s);
+            if (state.autoWaitTimer > 0) {
+              state.autoWaitTimer -= dt;
+              state.speedMs = 0; state.notch = 0;
+              if (state.autoWaitTimer <= 0) {
+                state.targetStIdx = (state.targetStIdx + 1) % rt.stations.length;
+                st = rt.stations[state.targetStIdx];
+              }
+            } else if (!state.sigGo && signedDelta(state.s, rt.crossingS) > 4 && signedDelta(state.s, rt.crossingS) < 35) {
+              state.notch = -3;
+            } else if (distSt > 0 && distSt < 45 && state.speedMs > 4.2) {
+              state.notch = -2;
+            } else if (distSt >= -1.8 && distSt <= 1.8 && state.speedMs < 3.0) {
+              state.speedMs = 0; state.notch = 0;
+              state.autoWaitTimer = 2.6;
+              speakStation(st.name);
+              showToast("🚉 自動到站：" + st.name, 1800);
+            } else if (state.speedMs < Math.min(maxMs * 0.82, 12.5)) {
+              state.notch = 2;
+            } else {
+              state.notch = 0;
+            }
+          }
+
+          var prevS = state.s;
+          var acc = state.notch > 0 ? state.notch * 1.15 :
+                    state.notch === -5 ? -7.2 :
+                    state.notch < 0 ? state.notch * 1.4 : -0.18;
+          state.prevSpeedMs = state.speedMs;
+          state.speedMs = Math.max(0, Math.min(20.5, state.speedMs + acc * dt));
+          if (state.speedMs === 0 && state.notch < 0) state.notch = 0;
+          var accelActual = (state.speedMs - state.prevSpeedMs) / Math.max(0.001, dt);
+          var targetPitch = Math.max(-0.35, Math.min(0.35, accelActual * 0.035));
+          state.pitchSmooth += (targetPitch - state.pitchSmooth) * Math.min(1, dt * 6);
+          state.s = wrapS(state.s + state.speedMs * dt);
+
+          // Animated Fumikiri barrier arms & alternating red warning lamps (JP crossing)
+          var barrierDown = (state.sigPhase !== "cars_go");
+          var targetArmX = barrierDown ? 0.0 : -1.36;
+          for (var fa = 0; fa < fumiArms.length; fa++) {
+            if (fumiArms[fa]) {
+              fumiArms[fa].rotation.x += (targetArmX - fumiArms[fa].rotation.x) * Math.min(1, dt * 4.5);
+            }
+          }
+          var flashPhase = Math.floor(now / 380) % 2;
+          for (var fl = 0; fl < fumiLamps.length; fl++) {
+            if (fumiLamps[fl] && fumiLamps[fl].mesh) {
+              fumiLamps[fl].mesh.visible = barrierDown && (fumiLamps[fl].phase === flashPhase);
+            }
+          }
+
+          // Subtle Web Audio traction motor hum
+          updateMotorSound();
+
+          // Timetable ETA countdown & Passenger Comfort rating
+          if (!state.doorOpen && state.autoWaitTimer <= 0) {
+            state.etaSec -= dt;
+          }
+          var curKmh = state.speedMs * 3.6;
+          if (state.notch === -5 && state.speedMs > 1.5) {
+            state.comfort = Math.max(20, state.comfort - 14 * dt);
+          } else if (curKmh > (st.limit + 6)) {
+            state.comfort = Math.max(20, state.comfort - 5.5 * dt);
+          } else {
+            state.comfort = Math.min(100, state.comfort + 1.8 * dt);
+          }
+
+          // Animated train doors (glow + sliding leaves) & platform passenger boarding!
+          var doorsTarget = (state.doorOpen || state.autoWaitTimer > 0.3) ? 1.0 : 0.0;
+          state.doorAnim += (doorsTarget - state.doorAnim) * Math.min(1, dt * 6.0);
+          for (var dgi = 0; dgi < trainDoorGlows.length; dgi++) {
+            var dg = trainDoorGlows[dgi];
+            dg.mat.opacity = state.doorAnim * 0.72;
+            var openShow = state.doorAnim > 0.04;
+            dg.leafL.visible = openShow;
+            dg.leafR.visible = openShow;
+            if (openShow) {
+              dg.leafL.position.z = dg.baseZ - 0.30 - state.doorAnim * 0.42;
+              dg.leafR.position.z = dg.baseZ + 0.30 + state.doorAnim * 0.42;
+            }
+          }
+          for (var spi = 0; spi < stationPassengers.length; spi++) {
+            var spItem = stationPassengers[spi];
+            var nearTrain = Math.abs(signedDelta(state.s, spItem.stationS)) < 14;
+            if (nearTrain && doorsTarget > 0.5) {
+              spItem.prog = Math.min(1, spItem.prog + dt * 0.65);
+              spItem.group.position.x = spItem.homeX + spItem.prog * 1.45;
+              spItem.group.position.y = 0.90 + Math.abs(Math.sin(spItem.prog * Math.PI * 5)) * 0.08;
+              spItem.group.visible = (spItem.prog < 0.94);
+            } else if (!nearTrain && spItem.prog > 0) {
+              spItem.prog = 0;
+              spItem.group.position.set(spItem.homeX, 0.90, spItem.homeZ);
+              spItem.group.visible = true;
+            }
+          }
+
+          // Circling seagulls & Route 134 coastal cars (JP route)
+          var tSec = now * 0.001;
+          for (var sgi = 0; sgi < seagulls.length; sgi++) {
+            var sg = seagulls[sgi];
+            var a = tSec * sg.speed + sg.phase;
+            sg.group.position.set(
+              sg.cx + Math.cos(a) * sg.rad,
+              sg.alt + Math.sin(tSec * 1.4 + sg.phase) * 0.85,
+              sg.cz + Math.sin(a) * sg.rad * 0.65
+            );
+            sg.group.rotation.y = -a;
+            var flap = Math.sin(tSec * 7.5 + sg.phase) * 0.42;
+            sg.wL.rotation.z = flap;
+            sg.wR.rotation.z = -flap;
+          }
+          for (var cci = 0; cci < coastalCars.length; cci++) {
+            var cc = coastalCars[cci];
+            cc.x += cc.dir * cc.speed * dt;
+            if (cc.x > 420) cc.x = -420;
+            if (cc.x < -420) cc.x = 420;
+            cc.mesh.position.x = cc.x;
+          }
+
+          // Check crossing violation / safe stop reward
+          if (prevS < rt.crossingS && state.s >= rt.crossingS) {
+            if (!state.sigGo && state.speedMs > 1.0) {
+              state.score = Math.max(0, state.score - 30);
+              state.combo = 0;
+              showToast("⚠️ 衝過路口 T 字紅燈！-30 分", 2200);
+            } else if (state.lastCrossState === -1) {
+              state.score += 50;
+              showToast("✅ 安全遵守訊號燈！+50 分", 1800);
+            }
+            state.lastCrossState = 0;
+          } else if (!state.sigGo && signedDelta(state.s, rt.crossingS) > 2 && signedDelta(state.s, rt.crossingS) < 28 && state.speedMs < 0.3) {
+            state.lastCrossState = -1;
+          }
+
+          // Advance target station if sailed past
+          if (signedDelta(state.s, st.s) < -25) {
+            state.targetStIdx = (state.targetStIdx + 1) % rt.stations.length;
+            var ns2 = rt.stations[state.targetStIdx];
+            state.etaSec = Math.max(18, Math.round(forwardDist(state.s, ns2.s) / 9.5) + 6);
+          }
+
+          // Subtle rail clack sound
+          if (state.soundOn && state.speedMs > 2.5) {
+            var interval = Math.max(0.28, 2.8 / state.speedMs);
+            if (now - lastClackT > interval * 1000) {
+              lastClackT = now;
+              sfxClack();
+            }
+          }
+
+          // AI oncoming train
+          if (state.aiStopTimer > 0) {
+            state.aiStopTimer -= dt;
+          } else {
+            state.aiS = wrapS(state.aiS - state.aiSpeedMs * dt);
+            for (var si = 0; si < rt.stations.length; si++) {
+              if (Math.abs(signedDelta(state.aiS, rt.stations[si].s)) < 0.8) {
+                state.aiStopTimer = 2.0;
+                state.aiS = wrapS(state.aiS - 1.2);
+                break;
+              }
+            }
+          }
+
+          // Oncoming train meeting moment!
+          var meetDist = Math.min(forwardDist(state.s, state.aiS), forwardDist(state.aiS, state.s));
+          if (meetDist < 12 && now - state.lastMeetFlash > 8000) {
+            state.lastMeetFlash = now;
+            state.score += 40;
+            sfxMeet();
+            completeMission("meetTrain");
+            showToast("✨ 會車瞬間！(+40 分)", 2000);
+          }
+
+          // Weather particles animation (null-safe!)
+          ["spring", "autumn", "winter", "rain"].forEach(function (wk) {
+            var pts = weather[wk];
+            if (!pts || !pts.visible) return;
+            var sp = weatherData[wk];
+            var attr = pts.geometry.attributes.position;
+            var arr = attr.array;
+            for (var i = 0; i < arr.length; i += 3) {
+              arr[i + 1] -= sp.speedY * dt;
+              if (wk !== "rain") arr[i] += Math.sin(now * 0.001 + i) * 1.4 * dt;
+              if (arr[i + 1] < -1) arr[i + 1] = 42;
+            }
+            attr.needsUpdate = true;
+            var center = camera.position;
+            pts.position.set(center.x, 0, center.z);
+          });
+
+          updateTrainsTransform();
+        }
+
+        // Move dynamic follow-shadow frustum & sky dome with camera/train
+        if (sunLight && sunLight.castShadow && playerCar1) {
+          var sunOffX = state.timeMode === "dusk" ? -90 : 65;
+          var sunOffY = state.timeMode === "dusk" ? 42 : 95;
+          var sunOffZ = state.timeMode === "dusk" ? 65 : 55;
+          sunLight.target.position.copy(playerCar1.position);
+          sunLight.position.set(
+            playerCar1.position.x + sunOffX,
+            playerCar1.position.y + sunOffY,
+            playerCar1.position.z + sunOffZ
+          );
+          sunLight.target.updateMatrixWorld();
+        }
+        if (skyDome && camera) {
+          skyDome.position.copy(camera.position);
+        }
+
+        // Subtle animated water ripples & coastal foam pulse
+        if (waterBumpTex && !state.paused) {
+          waterBumpTex.offset.x = (waterBumpTex.offset.x + dt * 0.035) % 1;
+          waterBumpTex.offset.y = (waterBumpTex.offset.y + dt * 0.022) % 1;
+        }
+        if (shoreFoamMesh && !state.paused) {
+          var waveT = now * 0.0018;
+          shoreFoamMesh.position.z = 205 + Math.sin(waveT) * 1.25;
+          shoreFoamMesh.material.opacity = 0.56 + Math.sin(waveT + 0.6) * 0.18;
+        }
+
+        updateCamera();
+        updateHud();
+        updateRainOverlay(dt);
+        if (renderer && scene && camera) renderer.render(scene, camera);
+      }
+
+      /* ================= BOOTSTRAP ================= */
+      window.addEventListener("load", function () {
+        bindUI();
+        renderMissions();
+        updateHud();
+        var ok = initThree();
+        if (ok) {
+          drawLedText(state.destText);
+          drawAiLedText(ROUTES[state.routeId].aiDest);
+          loadAllGlbModels();
+          loadSceneTextures();
+          requestAnimationFrame(animate);
+        }
+      });
+    })();
+  </script>
+</body>
+</html>
