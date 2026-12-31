@@ -709,8 +709,8 @@
           bridgeS: 590,
           overpassS: 360,
           waterY: -4.2,
-          skyDay: 0x87c6f0, skyDusk: 0xe88b5a, skyNight: 0x0e192d,
-          groundColor: 0x628c55, snowGround: 0xeaf2f7
+          skyDay: 0x7cb5de, skyDusk: 0xd97d4f, skyNight: 0x0b1526,
+          groundColor: 0x4b5e42, snowGround: 0xd4dfe8
         },
         jp: {
           name: "鎌倉海濱電車線",
@@ -731,8 +731,8 @@
           bridgeS: 580,
           overpassS: 295,
           waterY: -1.8,
-          skyDay: 0x76bdee, skyDusk: 0xf29368, skyNight: 0x0b172c,
-          groundColor: 0x6fa15e, snowGround: 0xe8f1f8
+          skyDay: 0x6faed9, skyDusk: 0xe08358, skyNight: 0x091324,
+          groundColor: 0x4e6445, snowGround: 0xd4dfe8
         }
       };
 
@@ -749,7 +749,7 @@
         unlocked: { classic: true, xmas: false },
         camMode: "chase",
         soundOn: false,
-        highQuality: (window.innerWidth > 720),
+        highQuality: true,
         autoDrive: false,
         paused: false,
         // Train kinematics
@@ -777,10 +777,10 @@
         sigPhase: "train_go",
         sigTimer: 0,
         sigGo: true,
-        // Chase orbit
-        orbitYaw: 0.42,
-        orbitPitch: 0.24,
-        orbitDist: 22,
+        // Chase orbit (eye-level railfan documentary angle: keeps overhead contact wire in upper sky third!)
+        orbitYaw: 0.46,
+        orbitPitch: 0.07,
+        orbitDist: 17.5,
         // Photo mode
         photoMode: false,
         focalMm: 35,
@@ -1273,12 +1273,12 @@
         var c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         var g = c.getContext("2d");
-        g.fillStyle = "#b8bfa8";
+        g.fillStyle = "#929c80";
         g.fillRect(0, 0, 256, 256);
         for (var i = 0; i < 4200; i++) {
           var x = (i * 73) % 256, y = (i * 137 + Math.floor(i / 256) * 29) % 256;
-          var shade = 152 + ((i * 31) % 62);
-          g.fillStyle = "rgba(" + (shade - 8) + "," + shade + "," + (shade - 22) + ",0.32)";
+          var shade = 112 + ((i * 31) % 58);
+          g.fillStyle = "rgba(" + (shade - 8) + "," + shade + "," + (shade - 22) + ",0.36)";
           g.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 2) % 3));
         }
         var tex = new THREE.CanvasTexture(c);
@@ -1293,11 +1293,11 @@
         var c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         var g = c.getContext("2d");
-        g.fillStyle = "#e3d1a8";
+        g.fillStyle = "#c9b68e";
         g.fillRect(0, 0, 256, 256);
         for (var i = 0; i < 3600; i++) {
           var x = (i * 59) % 256, y = (i * 113 + Math.floor(i / 256) * 19) % 256;
-          g.fillStyle = (i % 2 === 0) ? "rgba(255,248,225,0.28)" : "rgba(175,152,110,0.24)";
+          g.fillStyle = (i % 2 === 0) ? "rgba(235,222,190,0.26)" : "rgba(148,128,92,0.28)";
           g.fillRect(x, y, 2, 2);
         }
         var tex = new THREE.CanvasTexture(c);
@@ -1312,9 +1312,9 @@
         var c = document.createElement("canvas");
         c.width = 128; c.height = 128;
         var g = c.getContext("2d");
-        var grad = g.createRadialGradient(64, 64, 10, 64, 64, 62);
-        grad.addColorStop(0, "rgba(0,0,0,0.52)");
-        grad.addColorStop(0.62, "rgba(0,0,0,0.26)");
+        var grad = g.createRadialGradient(64, 64, 12, 64, 64, 62);
+        grad.addColorStop(0, "rgba(0,0,0,0.72)");
+        grad.addColorStop(0.58, "rgba(0,0,0,0.38)");
         grad.addColorStop(1, "rgba(0,0,0,0.0)");
         g.fillStyle = grad;
         g.fillRect(0, 0, 128, 128);
@@ -1505,37 +1505,42 @@
                      state.timeMode === "night" ? rt.skyNight : rt.skyDay;
         if (state.rain && state.timeMode === "day") skyHex = 0x5c7288;
         scene.background = new THREE.Color(skyHex);
-        scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0044 : (state.timeMode === "night" ? 0.0032 : 0.00145));
+        // Distant linear fog in daytime keeps trains/platforms/tracks crisp and preserves Mt. Fuji contrast!
+        if (state.timeMode === "day" && !state.rain) {
+          scene.fog = new THREE.Fog(0xc8ddf0, 220, 980);
+        } else {
+          scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0036 : (state.timeMode === "night" ? 0.0028 : 0.0014));
+        }
         updateSkyAndEnv();
 
         if (renderer) {
-          renderer.toneMappingExposure = state.timeMode === "night" ? 0.94 : (state.timeMode === "dusk" ? 0.98 : 1.02);
+          renderer.toneMappingExposure = state.timeMode === "night" ? 0.90 : (state.timeMode === "dusk" ? 0.90 : 0.92);
         }
         if (hemiLight) {
-          hemiLight.color.setHex(state.timeMode === "night" ? 0x3b5882 : (state.timeMode === "dusk" ? 0xffcaa0 : 0xf4f8ff));
-          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x16202e : (state.timeMode === "dusk" ? 0x4d434d : 0x6b706c));
-          hemiLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 0.68 : 0.88);
+          hemiLight.color.setHex(state.timeMode === "night" ? 0x354f75 : (state.timeMode === "dusk" ? 0xf2b98a : 0xdcebf7));
+          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x101824 : (state.timeMode === "dusk" ? 0x3d333b : 0x454a42));
+          hemiLight.intensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.42 : 0.46);
         }
         if (sunLight) {
-          sunLight.intensity = state.timeMode === "night" ? 0.36 : (state.timeMode === "dusk" ? 1.08 : 1.16);
-          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff9f59 : (state.timeMode === "night" ? 0x86b2f0 : 0xfff5e4));
+          sunLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 1.38 : 1.52);
+          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff984f : (state.timeMode === "night" ? 0x86b2f0 : 0xfff3de));
           sunLight.position.set(
-            state.timeMode === "dusk" ? -180 : 125,
-            state.timeMode === "dusk" ? 68 : (state.timeMode === "night" ? 95 : 165),
-            state.timeMode === "dusk" ? 120 : 95
+            state.timeMode === "dusk" ? -160 : 120,
+            state.timeMode === "dusk" ? 54 : (state.timeMode === "night" ? 85 : 105),
+            state.timeMode === "dusk" ? 105 : 85
           );
         }
         if (fillLight) {
-          fillLight.intensity = state.timeMode === "night" ? 0.24 : (state.timeMode === "dusk" ? 0.46 : 0.40);
-          fillLight.color.setHex(state.timeMode === "dusk" ? 0x7c97c9 : (state.timeMode === "night" ? 0x2a456e : 0xd8ecff));
-          fillLight.position.set(-110, 85, -100);
+          fillLight.intensity = state.timeMode === "night" ? 0.14 : (state.timeMode === "dusk" ? 0.22 : 0.18);
+          fillLight.color.setHex(state.timeMode === "dusk" ? 0x6f87b5 : (state.timeMode === "night" ? 0x223859 : 0xbfd8f0));
+          fillLight.position.set(-110, 75, -95);
         }
         if (waterMat) {
           waterMat.color.setHex(
-            state.timeMode === "night" ? 0x0f2740 :
-            (state.timeMode === "dusk" ? 0x2c6082 : (state.routeId === "jp" ? 0x1f82ba : 0x2a799e))
+            state.timeMode === "night" ? 0x071524 :
+            (state.timeMode === "dusk" ? 0x16384f : (state.routeId === "jp" ? 0x0b3954 : 0x133c4a))
           );
-          waterMat.roughness = state.timeMode === "dusk" ? 0.14 : 0.20;
+          waterMat.roughness = state.timeMode === "dusk" ? 0.18 : 0.24;
         }
         var isDark = (state.timeMode === "night" || state.timeMode === "dusk");
         for (var i = 0; i < stationLampMats.length; i++) {
@@ -1690,10 +1695,10 @@
 
       function applyLivery() {
         var pal = {
-          classic: { body: 0xeae4d5, stripe: 0xd95a2b, skirt: 0x8a8680, roof: 0x6e6a63 },
-          modern:  { body: 0xf4f6f9, stripe: 0x0f4d92, skirt: 0xe6841c, roof: 0x4b5563 },
-          jp:      { body: 0xe8d5a3, stripe: 0x3e6e4e, skirt: 0x6e6a63, roof: 0x5c6670 },
-          xmas:    { body: 0x9e1b24, stripe: 0x186a3b, skirt: 0xd4a017, roof: 0x244731 }
+          classic: { body: 0xdcd5c4, stripe: 0xc94a1f, skirt: 0x6f6c66, roof: 0x524f4b },
+          modern:  { body: 0xe6eaf0, stripe: 0x0c4482, skirt: 0xd97614, roof: 0x3f4752 },
+          jp:      { body: 0xd9c692, stripe: 0x2f5a3e, skirt: 0x595651, roof: 0x4b5258 },
+          xmas:    { body: 0x8f1820, stripe: 0x145931, skirt: 0xc49012, roof: 0x1e3c29 }
         };
         var p = pal[state.livery] || pal.classic;
         var isJpRoute = (state.routeId === "jp");
@@ -1719,8 +1724,8 @@
         // Soft grounded contact shadow directly under train bogies (works in both high & low quality!)
         if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
         var shMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.4, carLenHalf * 2.18),
-          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.65, depthWrite: false })
+          new THREE.PlaneGeometry(3.45, carLenHalf * 2.22),
+          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.80, depthWrite: false })
         );
         shMesh.rotation.x = -Math.PI / 2;
         shMesh.position.y = 0.03;
@@ -1792,10 +1797,28 @@
           if (node.material) {
             var mat = node.material.clone();
             var mName = (mat.name || "").toLowerCase();
-            if (mName === "body") refs.bodyMat = mat;
-            else if (mName === "stripe") refs.stripeMat = mat;
-            else if (mName === "skirt") refs.skirtMat = mat;
-            else if (mName === "roof") refs.roofMat = mat;
+            if (mName === "body") {
+              refs.bodyMat = mat;
+              mat.roughness = 0.46; mat.metalness = 0.08; mat.envMapIntensity = 0.34;
+            } else if (mName === "stripe") {
+              refs.stripeMat = mat;
+              mat.roughness = 0.40; mat.metalness = 0.10; mat.envMapIntensity = 0.38;
+            } else if (mName === "skirt") {
+              refs.skirtMat = mat;
+              mat.roughness = 0.34; mat.metalness = 0.58; mat.envMapIntensity = 0.72;
+            } else if (mName === "roof") {
+              refs.roofMat = mat;
+              mat.roughness = 0.76; mat.metalness = 0.16; mat.envMapIntensity = 0.22;
+            } else if (mName === "glass") {
+              mat.color.setHex(0x101c28);
+              mat.roughness = 0.08; mat.metalness = 0.10; mat.envMapIntensity = 1.25;
+            } else if (mName === "dark_metal") {
+              mat.roughness = 0.46; mat.metalness = 0.68; mat.envMapIntensity = 0.45;
+            } else if (mName === "frame_metal") {
+              mat.roughness = 0.44; mat.metalness = 0.52; mat.envMapIntensity = 0.45;
+            } else if (mat.isMeshStandardMaterial) {
+              mat.envMapIntensity = 0.32;
+            }
             node.material = mat;
           }
         });
@@ -1839,12 +1862,15 @@
           loader.load(
             url,
             function (gltf) {
+              var meshCnt = 0;
+              gltf.scene.traverse(function (n) { if (n.isMesh) meshCnt++; });
+              console.log("Loaded GLB: " + url + " (" + meshCnt + " meshes)");
               glbTemplates[key] = gltf.scene;
               if (onReady) onReady(gltf.scene);
             },
             undefined,
             function (err) {
-              console.warn("GLB fallback active for " + url + ":", err && err.message ? err.message : err);
+              console.warn("FAILED GLB (fallback active): " + url, err && err.message ? err.message : err);
             }
           );
         }
@@ -1919,20 +1945,22 @@
         routeGroup = new THREE.Group();
         scene.add(routeGroup);
 
-        // Ground & Water (textured low-saturation ground + animated wave bump + shadows!)
+        // Ground & Water (deep documentary tones, controlled envMapIntensity so matte never bleaches!)
         if (!groundTex) groundTex = makeGroundTexture();
         if (!sandTex) sandTex = makeSandTexture();
         if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
-        groundMat = new THREE.MeshStandardMaterial({ color: rt.groundColor, map: groundTex, roughness: 0.94, metalness: 0.0 });
+        groundMat = new THREE.MeshStandardMaterial({
+          color: rt.groundColor, map: groundTex, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.16
+        });
         if (!waterBumpTex) waterBumpTex = makeWaterBumpTexture();
         waterMat = new THREE.MeshStandardMaterial({
-          color: state.routeId === "jp" ? 0x1f82ba : 0x2a799e,
-          roughness: 0.20,
-          metalness: 0.24,
+          color: state.routeId === "jp" ? 0x0b3954 : 0x133c4a,
+          roughness: 0.24,
+          metalness: 0.16,
+          envMapIntensity: 0.34,
           bumpMap: waterBumpTex,
-          bumpScale: 0.085,
-          transparent: true,
-          opacity: 0.92
+          bumpScale: 0.12,
+          transparent: false
         });
         shoreFoamMesh = null;
 
@@ -1974,7 +2002,7 @@
           // Parallel Route 134 Shonan coastal asphalt road strip right between tracks & stone seawall!
           var r134Tex = cloneTiledTex(sceneTex.asphalt, 120, 2, true);
           var r134Mat = r134Tex
-            ? new THREE.MeshStandardMaterial({ map: r134Tex, roughness: 0.90, metalness: 0.0 })
+            ? new THREE.MeshStandardMaterial({ color: 0xc8c6c2, map: r134Tex, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 })
             : new THREE.MeshLambertMaterial({ color: 0x3f444c });
           var route134 = new THREE.Mesh(new THREE.PlaneGeometry(1600, 9.5), r134Mat);
           route134.rotation.x = -Math.PI / 2;
@@ -1985,7 +2013,7 @@
           // Sandy Shonan beach strip right along the coastal tracks (z = 186..206)
           var sand = new THREE.Mesh(
             new THREE.PlaneGeometry(1600, 22),
-            new THREE.MeshStandardMaterial({ color: 0xe6d4a8, map: sandTex, roughness: 0.95, metalness: 0.0 })
+            new THREE.MeshStandardMaterial({ color: 0xd0be96, map: sandTex, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.16 })
           );
           sand.rotation.x = -Math.PI / 2;
           sand.position.set(0, -0.32, 195);
@@ -1995,7 +2023,7 @@
           // Low weathered stone seawall between coastal road/tracks and sandy beach (top y = 0.45m, never blocks ocean/Fuji!)
           var swTex = cloneTiledTex(sceneTex.jpSeawall, 220, 1, true);
           var seawallMat = swTex
-            ? new THREE.MeshStandardMaterial({ map: swTex, bumpMap: swTex, bumpScale: 0.04, roughness: 0.92, metalness: 0.0 })
+            ? new THREE.MeshStandardMaterial({ color: 0xc8c3ba, map: swTex, bumpMap: swTex, bumpScale: 0.045, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.18 })
             : new THREE.MeshLambertMaterial({ color: 0x8b867d });
           var seawall = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.80, 1.35), seawallMat);
           seawall.position.set(0, 0.05, 185.5);
@@ -2020,7 +2048,7 @@
           var fujiBase = new THREE.Vector3(24, 0, 720);
           var fuji = new THREE.Mesh(
             new THREE.ConeGeometry(210, 152, 32),
-            new THREE.MeshLambertMaterial({ color: 0x4b6e94 })
+            new THREE.MeshLambertMaterial({ color: 0x345373 })
           );
           fuji.position.set(fujiBase.x, 73, fujiBase.z);
           routeGroup.add(fuji);
@@ -2126,14 +2154,19 @@
           routeGroup.add(torii);
         }
 
-        // Track ribbons + sleepers + overhead poles
-        var railMat = new THREE.MeshStandardMaterial({ color: 0x7c8590, roughness: 0.42, metalness: 0.65 });
+        // Track ribbons + darkened ballast + metallic steel rails + dark weathered sleepers
+        var railMat = new THREE.MeshStandardMaterial({
+          color: 0x3c3f45, roughness: 0.36, metalness: 0.72, envMapIntensity: 0.42
+        });
         var bedTex = cloneTiledTex(sceneTex.ballast, 2, 2, true);
         var bedMat = bedTex
-          ? new THREE.MeshStandardMaterial({ map: bedTex, bumpMap: bedTex, bumpScale: 0.045, roughness: 0.94, metalness: 0.0 })
-          : new THREE.MeshLambertMaterial({ color: 0x615a52 });
-        var poleMat = new THREE.MeshLambertMaterial({ color: 0x3b424c });
-        var pierMat = new THREE.MeshLambertMaterial({ color: 0x8e8c87 });
+          ? new THREE.MeshStandardMaterial({
+              color: 0x868078, map: bedTex, bumpMap: bedTex, bumpScale: 0.055,
+              roughness: 0.96, metalness: 0.0, envMapIntensity: 0.14
+            })
+          : new THREE.MeshLambertMaterial({ color: 0x4c4741 });
+        var poleMat = new THREE.MeshLambertMaterial({ color: 0x353b44 });
+        var pierMat = new THREE.MeshStandardMaterial({ color: 0x62605b, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
         var stepCount = 260;
         var segLen = (TRACK_LEN / stepCount) + 1.1;
         var bedGeo = new THREE.BoxGeometry(8.6, 0.28, segLen);
@@ -2181,7 +2214,14 @@
             var gPole;
             if (glbTemplates.gantry) {
               gPole = glbTemplates.gantry.clone(true);
-              gPole.traverse(function (n) { n.userData = n.userData || {}; n.userData.isGlbProp = true; });
+              gPole.traverse(function (n) {
+                n.userData = n.userData || {};
+                n.userData.isGlbProp = true;
+                if (n.isMesh) {
+                  n.castShadow = true;
+                  if (n.material && n.material.isMeshStandardMaterial) n.material.envMapIntensity = 0.42;
+                }
+              });
             } else {
               gPole = new THREE.Group();
               var pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.8, 0.24), poleMat);
@@ -2202,9 +2242,10 @@
           var sleeperCountPerLane = 1050;
           var sleeperGeo = new THREE.BoxGeometry(2.15, 0.09, 0.24);
           var sleeperMat = new THREE.MeshStandardMaterial({
-            color: state.routeId === "jp" ? 0x57483c : 0x7c7872,
-            roughness: 0.92,
-            metalness: 0.0
+            color: state.routeId === "jp" ? 0x3e352d : 0x52504c,
+            roughness: 0.94,
+            metalness: 0.0,
+            envMapIntensity: 0.16
           });
           var sleepers = new THREE.InstancedMesh(sleeperGeo, sleeperMat, sleeperCountPerLane * 2);
           sleepers.receiveShadow = true;
@@ -2247,8 +2288,8 @@
           }
         }
 
-        // Overhead contact wires above both lanes (raised to 4.70m to match single-arm & diamond pantographs!)
-        var wireMat = new THREE.LineBasicMaterial({ color: 0x262d36, transparent: true, opacity: 0.72 });
+        // Overhead contact wires above both lanes (subtle opacity so they sit cleanly against sky)
+        var wireMat = new THREE.LineBasicMaterial({ color: 0x262d36, transparent: true, opacity: 0.42 });
         [-2.2, 2.2].forEach(function (laneOff) {
           var wPts = [];
           for (var wi = 0; wi <= 160; wi++) {
@@ -2262,8 +2303,8 @@
         // Stations & platforms & yellow stop lines
         var platTex = cloneTiledTex(sceneTex.platform, 2, 10, true);
         var platMat = platTex
-          ? new THREE.MeshStandardMaterial({ map: platTex, bumpMap: platTex, bumpScale: 0.025, roughness: 0.88, metalness: 0.0 })
-          : new THREE.MeshLambertMaterial({ color: 0xc8c2b8 });
+          ? new THREE.MeshStandardMaterial({ color: 0xc2beb6, map: platTex, bumpMap: platTex, bumpScale: 0.03, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
+          : new THREE.MeshLambertMaterial({ color: 0xb0aba2 });
         var canopyMat = new THREE.MeshLambertMaterial({ color: state.routeId === "jp" ? 0x245e45 : 0x1e4b82 });
         var stopLineMat = new THREE.MeshBasicMaterial({ color: 0xffd02b });
 
@@ -2282,7 +2323,7 @@
           if (state.routeId === "jp") {
             var wpTex = cloneTiledTex(sceneTex.jpWoodPlank, 6, 1, true);
             var woodFenceMat = wpTex
-              ? new THREE.MeshStandardMaterial({ map: wpTex, bumpMap: wpTex, bumpScale: 0.03, roughness: 0.88, metalness: 0.0 })
+              ? new THREE.MeshStandardMaterial({ color: 0xc2b9ae, map: wpTex, bumpMap: wpTex, bumpScale: 0.035, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
               : new THREE.MeshLambertMaterial({ color: 0x6f5a46 });
             var woodBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 25.4), woodFenceMat);
             woodBack.position.set(-1.78, 1.52, 0);
@@ -2374,11 +2415,12 @@
         var cYaw = Math.atan2(csp.tan.x, csp.tan.z);
         var asphaltTex = cloneTiledTex(sceneTex.asphalt, 10, 2, true);
         var roadMat = asphaltTex
-          ? new THREE.MeshStandardMaterial({ map: asphaltTex, bumpMap: asphaltTex, bumpScale: 0.02, roughness: 0.90, metalness: 0.0 })
+          ? new THREE.MeshStandardMaterial({ color: 0xc4c2be, map: asphaltTex, bumpMap: asphaltTex, bumpScale: 0.025, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 })
           : new THREE.MeshLambertMaterial({ color: 0x383e47 });
         var road = new THREE.Mesh(new THREE.BoxGeometry(58, 0.12, 11), roadMat);
         road.position.set(csp.pos.x, csp.pos.y - 0.04, csp.pos.z);
         road.rotation.y = cYaw;
+        road.receiveShadow = true;
         routeGroup.add(road);
 
         // Road center dashes & white car stop lines (safely outside tracks!)
@@ -2585,7 +2627,7 @@
         // Buildings (HK uses real hk_facade.jpg + night emissiveMap; JP uses low-rise Kamakura timber houses + kawara tile roofs!)
         var jpRoofMat = null;
         if (state.routeId === "hk" && sceneTex.hkFacade) {
-          var hkTints = [0xffffff, 0xf5efe6, 0xeaeff5, 0xf7ebd9];
+          var hkTints = [0xe8e5de, 0xdfd8ce, 0xd5dbe2, 0xe2d6c4];
           for (var hti = 0; hti < hkTints.length; hti++) {
             var fMap = cloneTiledTex(sceneTex.hkFacade, 1, 2, true);
             var eMap = sceneTex.hkFacadeEmissive ? cloneTiledTex(sceneTex.hkFacadeEmissive, 1, 2, false) : null;
@@ -2593,36 +2635,38 @@
               color: hkTints[hti],
               map: fMap,
               bumpMap: fMap,
-              bumpScale: 0.028,
+              bumpScale: 0.032,
               emissive: new THREE.Color(0xffd584),
               emissiveMap: eMap,
               emissiveIntensity: 0.0,
-              roughness: 0.84,
-              metalness: 0.04
+              roughness: 0.88,
+              metalness: 0.04,
+              envMapIntensity: 0.20
             });
             hkBm.userData = { isFacadeEmissive: true, dayMap: fMap, nightMap: eMap };
             bldgMaterials.push(hkBm);
           }
         } else if (state.routeId === "jp" && sceneTex.jpHouseWall) {
-          var jpTints = [0xffffff, 0xf4eee4, 0xebe6dd];
+          var jpTints = [0xe8e3da, 0xdfd9cf, 0xd7d1c8];
           for (var jti = 0; jti < jpTints.length; jti++) {
             var jwMap = cloneTiledTex(sceneTex.jpHouseWall, 1, 1, true);
             var jpBm = new THREE.MeshStandardMaterial({
               color: jpTints[jti],
               map: jwMap,
               bumpMap: jwMap,
-              bumpScale: 0.032,
+              bumpScale: 0.036,
               emissive: new THREE.Color(0xffca7a),
               emissiveIntensity: 0.0,
-              roughness: 0.88,
-              metalness: 0.02
+              roughness: 0.90,
+              metalness: 0.02,
+              envMapIntensity: 0.18
             });
             jpBm.userData = { isJpWall: true, dayMap: jwMap, nightMap: jwMap };
             bldgMaterials.push(jpBm);
           }
           var rtTex = cloneTiledTex(sceneTex.jpRoofTile, 2, 2, true);
           jpRoofMat = rtTex
-            ? new THREE.MeshStandardMaterial({ map: rtTex, bumpMap: rtTex, bumpScale: 0.035, roughness: 0.86, metalness: 0.06 })
+            ? new THREE.MeshStandardMaterial({ color: 0xc2c5ca, map: rtTex, bumpMap: rtTex, bumpScale: 0.04, roughness: 0.84, metalness: 0.08, envMapIntensity: 0.24 })
             : new THREE.MeshLambertMaterial({ color: 0x3b4048 });
         } else {
           var bldgHexes = state.routeId === "jp" ? ["#efe5d4", "#d6e0e6", "#e6d5c8"] : ["#dce2e8", "#e8dfd1", "#cad6e3", "#f0d7b5"];
@@ -2642,7 +2686,7 @@
         if (state.routeId === "jp") {
           var jpFenceTex = cloneTiledTex(sceneTex.jpWoodPlank, 4, 1, true);
           var jpFenceMat = jpFenceTex
-            ? new THREE.MeshStandardMaterial({ map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.028, roughness: 0.90, metalness: 0.0 })
+            ? new THREE.MeshStandardMaterial({ color: 0xc2b8ac, map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.032, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 })
             : new THREE.MeshLambertMaterial({ color: 0x6d5844 });
           for (var fi = 0; fi < 50; fi++) {
             var fs = (fi * 32) % TRACK_LEN;
@@ -2768,7 +2812,7 @@
         renderer.setSize(window.innerWidth, window.innerHeight, false);
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
-        renderer.toneMappingExposure = 1.02;
+        renderer.toneMappingExposure = 0.92;
         renderer.shadowMap.enabled = !!state.highQuality;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
@@ -2783,24 +2827,24 @@
         scene = new THREE.Scene();
         camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.2, 2200);
 
-        hemiLight = new THREE.HemisphereLight(0xf4f8ff, 0x6b706c, 0.88);
+        hemiLight = new THREE.HemisphereLight(0xdcebf7, 0x454a42, 0.46);
         scene.add(hemiLight);
-        sunLight = new THREE.DirectionalLight(0xfff5e4, 1.16);
-        sunLight.position.set(125, 165, 95);
+        sunLight = new THREE.DirectionalLight(0xfff3de, 1.52);
+        sunLight.position.set(120, 105, 85);
         sunLight.castShadow = !!state.highQuality;
         sunLight.shadow.mapSize.width = 1024;
         sunLight.shadow.mapSize.height = 1024;
         sunLight.shadow.camera.near = 10;
-        sunLight.shadow.camera.far = 360;
-        sunLight.shadow.camera.left = -75;
-        sunLight.shadow.camera.right = 75;
-        sunLight.shadow.camera.top = 75;
-        sunLight.shadow.camera.bottom = -75;
-        sunLight.shadow.bias = -0.0008;
+        sunLight.shadow.camera.far = 320;
+        sunLight.shadow.camera.left = -65;
+        sunLight.shadow.camera.right = 65;
+        sunLight.shadow.camera.top = 65;
+        sunLight.shadow.camera.bottom = -65;
+        sunLight.shadow.bias = -0.0006;
         scene.add(sunLight);
         scene.add(sunLight.target);
-        fillLight = new THREE.DirectionalLight(0xd8ecff, 0.40);
-        fillLight.position.set(-110, 85, -100);
+        fillLight = new THREE.DirectionalLight(0xbfd8f0, 0.18);
+        fillLight.position.set(-110, 75, -95);
         scene.add(fillLight);
         applyQuality();
 
@@ -2859,12 +2903,12 @@
         if (state.camMode === "chase") {
           var sp = sampleTrack(state.s, -2.2);
           var baseYaw = Math.atan2(sp.tan.x, sp.tan.z) + Math.PI + state.orbitYaw;
-          var effDist = state.orbitDist + (state.routeId === "jp" ? 6.0 : 0.0);
+          var effDist = state.orbitDist + (state.routeId === "jp" ? 5.5 : 0.0);
           var cx = sp.pos.x + Math.sin(baseYaw) * Math.cos(state.orbitPitch) * effDist;
-          var cy = Math.max(1.2, sp.pos.y + 3.2 + Math.sin(state.orbitPitch) * effDist);
+          var cy = Math.max(1.4, sp.pos.y + 1.85 + Math.sin(state.orbitPitch) * effDist);
           var cz = sp.pos.z + Math.cos(baseYaw) * Math.cos(state.orbitPitch) * effDist;
           camera.position.set(cx, cy, cz);
-          camera.lookAt(sp.pos.x, sp.pos.y + 2.0, sp.pos.z);
+          camera.lookAt(sp.pos.x, sp.pos.y + 1.95, sp.pos.z);
         } else if (state.camMode === "cab") {
           var noseOff = (state.routeId === "jp" && jpCar1Group) ? 9.8 : 5.4;
           var cp = sampleTrack(state.s + noseOff, -2.2);
@@ -3939,11 +3983,11 @@
           updateTrainsTransform();
         }
 
-        // Move dynamic follow-shadow frustum & sky dome with camera/train
+        // Move dynamic follow-shadow frustum & sky dome with camera/train (side-angled key sun for strong 3D relief!)
         if (sunLight && sunLight.castShadow && playerCar1) {
-          var sunOffX = state.timeMode === "dusk" ? -90 : 65;
-          var sunOffY = state.timeMode === "dusk" ? 42 : 95;
-          var sunOffZ = state.timeMode === "dusk" ? 65 : 55;
+          var sunOffX = state.timeMode === "dusk" ? -95 : 78;
+          var sunOffY = state.timeMode === "dusk" ? 38 : 64;
+          var sunOffZ = state.timeMode === "dusk" ? 68 : 52;
           sunLight.target.position.copy(playerCar1.position);
           sunLight.position.set(
             playerCar1.position.x + sunOffX,
