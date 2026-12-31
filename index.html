@@ -709,8 +709,8 @@
           bridgeS: 590,
           overpassS: 360,
           waterY: -4.2,
-          skyDay: 0x7cb5de, skyDusk: 0xd97d4f, skyNight: 0x0b1526,
-          groundColor: 0x4b5e42, snowGround: 0xd4dfe8
+          skyDay: 0xd6e5f0, skyDusk: 0xe28d5e, skyNight: 0x0b1526,
+          groundColor: 0x5c6358, snowGround: 0xd4dfe8
         },
         jp: {
           name: "鎌倉海濱電車線",
@@ -731,8 +731,8 @@
           bridgeS: 580,
           overpassS: 295,
           waterY: -1.8,
-          skyDay: 0x6faed9, skyDusk: 0xe08358, skyNight: 0x091324,
-          groundColor: 0x4e6445, snowGround: 0xd4dfe8
+          skyDay: 0xd4e4f0, skyDusk: 0xe68f60, skyNight: 0x091324,
+          groundColor: 0x4f6146, snowGround: 0xd4dfe8
         }
       };
 
@@ -777,10 +777,10 @@
         sigPhase: "train_go",
         sigTimer: 0,
         sigGo: true,
-        // Chase orbit (eye-level railfan documentary angle: keeps overhead contact wire in upper sky third!)
-        orbitYaw: 0.46,
-        orbitPitch: 0.07,
-        orbitDist: 17.5,
+        // Chase orbit (human/railfan eye-level documentary framing, avoids tabletop diorama look!)
+        orbitYaw: 0.44,
+        orbitPitch: 0.05,
+        orbitDist: 16.2,
         // Photo mode
         photoMode: false,
         focalMm: 35,
@@ -1036,7 +1036,7 @@
       /* ================= THREE.JS VARIABLES (ALL PRE-INITIALIZED!) ================= */
       var renderer = null, scene = null, camera = null;
       var hemiLight = null, sunLight = null, fillLight = null;
-      var skyDome = null, skyDomeMat = null, pmremGen = null, envRT = null;
+      var skyDome = null, skyDomeMat = null, cloudGroup = null, pmremGen = null, envRT = null;
       var routeGroup = null;
       var groundMat = null, groundTex = null, sandTex = null, shadowBlobTex = null;
       var waterMat = null, waterBumpTex = null, shoreFoamMesh = null;
@@ -1259,9 +1259,9 @@
                        state.season === "autumn" ? 0x8b7e48 : rt.groundColor;
           groundMat.color.setHex(gColor);
         }
-        var leafColor = state.season === "spring" ? 0xf7a1c4 :
-                        state.season === "autumn" ? 0xd96b27 :
-                        state.season === "winter" ? 0xe5eff6 : 0x3b8c4e;
+        var leafColor = state.season === "spring" ? 0xe89ab8 :
+                        state.season === "autumn" ? 0xc26125 :
+                        state.season === "winter" ? 0xd5e2ec : 0x3e5c3a;
         for (var i = 0; i < treeLeavesMats.length; i++) {
           if (treeLeavesMats[i]) treeLeavesMats[i].color.setHex(leafColor);
         }
@@ -1273,18 +1273,19 @@
         var c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         var g = c.getContext("2d");
-        g.fillStyle = "#929c80";
+        g.fillStyle = "#8a8f7e";
         g.fillRect(0, 0, 256, 256);
-        for (var i = 0; i < 4200; i++) {
+        for (var i = 0; i < 5200; i++) {
           var x = (i * 73) % 256, y = (i * 137 + Math.floor(i / 256) * 29) % 256;
-          var shade = 112 + ((i * 31) % 58);
-          g.fillStyle = "rgba(" + (shade - 8) + "," + shade + "," + (shade - 22) + ",0.36)";
-          g.fillRect(x, y, 2 + (i % 3), 2 + ((i >> 2) % 3));
+          var shade = 102 + ((i * 31) % 56);
+          var warm = (i % 5 === 0) ? 8 : 0;
+          g.fillStyle = "rgba(" + (shade - 6 + warm) + "," + shade + "," + (shade - 18) + ",0.38)";
+          g.fillRect(x, y, 2 + (i % 4), 2 + ((i >> 2) % 3));
         }
         var tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(95, 95);
+        tex.repeat.set(110, 110);
         tex.encoding = THREE.sRGBEncoding;
         return tex;
       }
@@ -1312,13 +1313,34 @@
         var c = document.createElement("canvas");
         c.width = 128; c.height = 128;
         var g = c.getContext("2d");
-        var grad = g.createRadialGradient(64, 64, 12, 64, 64, 62);
-        grad.addColorStop(0, "rgba(0,0,0,0.72)");
-        grad.addColorStop(0.58, "rgba(0,0,0,0.38)");
+        var grad = g.createRadialGradient(64, 64, 16, 64, 64, 62);
+        grad.addColorStop(0, "rgba(0,0,0,0.88)");
+        grad.addColorStop(0.55, "rgba(0,0,0,0.52)");
+        grad.addColorStop(0.82, "rgba(0,0,0,0.18)");
         grad.addColorStop(1, "rgba(0,0,0,0.0)");
         g.fillStyle = grad;
         g.fillRect(0, 0, 128, 128);
         return new THREE.CanvasTexture(c);
+      }
+
+      function makeCloudPuffTexture() {
+        var c = document.createElement("canvas");
+        c.width = 256; c.height = 128;
+        var g = c.getContext("2d");
+        g.clearRect(0, 0, 256, 128);
+        [[92, 68, 72, 34], [148, 62, 68, 36], [122, 52, 58, 30]].forEach(function (b) {
+          var gr = g.createRadialGradient(b[0], b[1], 6, b[0], b[1], b[2]);
+          gr.addColorStop(0, "rgba(255,255,255,0.42)");
+          gr.addColorStop(0.6, "rgba(245,250,255,0.16)");
+          gr.addColorStop(1, "rgba(245,250,255,0.0)");
+          g.fillStyle = gr;
+          g.beginPath();
+          g.ellipse(b[0], b[1], b[2], b[3], 0, 0, Math.PI * 2);
+          g.fill();
+        });
+        var tex = new THREE.CanvasTexture(c);
+        tex.encoding = THREE.sRGBEncoding;
+        return tex;
       }
 
       function makeSkyTexture(mode, isRain) {
@@ -1330,28 +1352,30 @@
           grad.addColorStop(0.0, "#050b16");
           grad.addColorStop(0.45, "#0d1b33");
           grad.addColorStop(0.55, "#192d4a");
-          grad.addColorStop(1.0, "#0d1828");
+          grad.addColorStop(1.0, "#0b1526");
         } else if (mode === "dusk") {
-          grad.addColorStop(0.0, "#355582");
-          grad.addColorStop(0.32, "#7f7fa1");
-          grad.addColorStop(0.48, "#e89262");
-          grad.addColorStop(0.56, "#f7c288");
-          grad.addColorStop(1.0, "#6d5852");
+          grad.addColorStop(0.0, "#2c3b66");
+          grad.addColorStop(0.28, "#6f5d80");
+          grad.addColorStop(0.45, "#cf7c60");
+          grad.addColorStop(0.53, "#e69464");
+          grad.addColorStop(0.62, "#c27a58");
+          grad.addColorStop(1.0, "#5e4a47");
         } else if (isRain) {
           grad.addColorStop(0.0, "#4c6278");
           grad.addColorStop(0.46, "#7b8f9f");
           grad.addColorStop(0.56, "#9aa9b5");
           grad.addColorStop(1.0, "#5e6a73");
         } else {
-          grad.addColorStop(0.0, "#4b8bc7");
-          grad.addColorStop(0.36, "#8fc0e8");
-          grad.addColorStop(0.50, "#dceaf5");
-          grad.addColorStop(0.58, "#e6eef2");
-          grad.addColorStop(1.0, "#8ea1a8");
+          // Clear slate-blue zenith melting seamlessly into soft pale white-blue horizon (#d6e5f0) matching Fog!
+          grad.addColorStop(0.0, "#487eb0");
+          grad.addColorStop(0.32, "#87b5db");
+          grad.addColorStop(0.48, "#c8ddec");
+          grad.addColorStop(0.54, "#d6e5f0");
+          grad.addColorStop(0.65, "#cedee8");
+          grad.addColorStop(1.0, "#8597a0");
         }
         g.fillStyle = grad;
         g.fillRect(0, 0, 512, 256);
-        // Subtle soft wispy clouds (day/dusk) or stars (night)
         if (mode === "night") {
           g.fillStyle = "rgba(255,252,235,0.72)";
           for (var si = 0; si < 95; si++) {
@@ -1360,13 +1384,13 @@
             g.fillRect(sx, sy, (si % 3 === 0) ? 2 : 1, (si % 3 === 0) ? 2 : 1);
           }
         } else {
-          var cCol = mode === "dusk" ? "rgba(255,212,175,0.20)" : "rgba(255,255,255,0.22)";
+          var cCol = mode === "dusk" ? "rgba(255,208,170,0.18)" : "rgba(255,255,255,0.20)";
           g.fillStyle = cCol;
-          for (var ci = 0; ci < 22; ci++) {
+          for (var ci = 0; ci < 24; ci++) {
             var cx = (ci * 79) % 512;
-            var cy = 36 + (ci * 23) % 72;
+            var cy = 38 + (ci * 23) % 72;
             g.beginPath();
-            g.ellipse(cx, cy, 34 + (ci % 4) * 14, 7 + (ci % 3) * 4, 0, 0, Math.PI * 2);
+            g.ellipse(cx, cy, 38 + (ci % 4) * 14, 7 + (ci % 3) * 4, 0, 0, Math.PI * 2);
             g.fill();
           }
         }
@@ -1391,6 +1415,29 @@
           if (skyDomeMat.map) skyDomeMat.map.dispose();
           skyDomeMat.map = sTex;
           skyDomeMat.needsUpdate = true;
+        }
+        // Soft wispy 3D distant cloud ribbons floating high in the sky dome
+        if (!cloudGroup) {
+          cloudGroup = new THREE.Group();
+          var puffTex = makeCloudPuffTexture();
+          var puffMat = new THREE.MeshBasicMaterial({
+            map: puffTex, transparent: true, opacity: 0.42, depthWrite: false, fog: false, side: THREE.DoubleSide
+          });
+          cloudGroup.userData = { mat: puffMat };
+          for (var cl = 0; cl < 14; cl++) {
+            var ang = (cl / 14) * Math.PI * 2 + 0.25;
+            var dist = 560 + (cl % 3) * 110;
+            var cm = new THREE.Mesh(new THREE.PlaneGeometry(190 + (cl % 3) * 55, 68 + (cl % 2) * 24), puffMat);
+            cm.position.set(Math.cos(ang) * dist, 125 + (cl % 4) * 28, Math.sin(ang) * dist);
+            cm.lookAt(0, 90, 0);
+            cloudGroup.add(cm);
+          }
+          scene.add(cloudGroup);
+        }
+        if (cloudGroup && cloudGroup.userData && cloudGroup.userData.mat) {
+          cloudGroup.visible = (state.timeMode !== "night");
+          cloudGroup.userData.mat.color.setHex(state.timeMode === "dusk" ? 0xffc69c : (state.rain ? 0x9aa8b5 : 0xffffff));
+          cloudGroup.userData.mat.opacity = state.rain ? 0.28 : 0.42;
         }
         // Lightweight PMREM sky reflection for glass, steel rails, and corrugated skirts
         try {
@@ -1505,9 +1552,9 @@
                      state.timeMode === "night" ? rt.skyNight : rt.skyDay;
         if (state.rain && state.timeMode === "day") skyHex = 0x5c7288;
         scene.background = new THREE.Color(skyHex);
-        // Distant linear fog in daytime keeps trains/platforms/tracks crisp and preserves Mt. Fuji contrast!
+        // Fog color matches Sky Dome horizon seamlessly so distant buildings & mountains melt naturally into haze!
         if (state.timeMode === "day" && !state.rain) {
-          scene.fog = new THREE.Fog(0xc8ddf0, 220, 980);
+          scene.fog = new THREE.Fog(0xd6e5f0, 210, 960);
         } else {
           scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0036 : (state.timeMode === "night" ? 0.0028 : 0.0014));
         }
@@ -1695,10 +1742,10 @@
 
       function applyLivery() {
         var pal = {
-          classic: { body: 0xdcd5c4, stripe: 0xc94a1f, skirt: 0x6f6c66, roof: 0x524f4b },
-          modern:  { body: 0xe6eaf0, stripe: 0x0c4482, skirt: 0xd97614, roof: 0x3f4752 },
-          jp:      { body: 0xd9c692, stripe: 0x2f5a3e, skirt: 0x595651, roof: 0x4b5258 },
-          xmas:    { body: 0x8f1820, stripe: 0x145931, skirt: 0xc49012, roof: 0x1e3c29 }
+          classic: { body: 0xd8d1bf, stripe: 0xbd431a, skirt: 0x625f5a, roof: 0x4b4844 },
+          modern:  { body: 0xe2e6ec, stripe: 0x0b3f78, skirt: 0xce6c10, roof: 0x3b434e },
+          jp:      { body: 0xd6c38d, stripe: 0x2b543a, skirt: 0x524f4a, roof: 0x464d53 },
+          xmas:    { body: 0x87161e, stripe: 0x13522d, skirt: 0xba8710, roof: 0x1c3726 }
         };
         var p = pal[state.livery] || pal.classic;
         var isJpRoute = (state.routeId === "jp");
@@ -1721,15 +1768,22 @@
 
       /* ================= CLONE & WIRE GLB TRAIN MODEL ================= */
       function decorateTrainExtras(root, isFront, isAi, noseZ, carLenHalf) {
-        // Soft grounded contact shadow directly under train bogies (works in both high & low quality!)
+        // Soft grounded contact shadow + tighter dark core shadow directly beneath train chassis & bogies!
         if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
         var shMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.45, carLenHalf * 2.22),
-          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.80, depthWrite: false })
+          new THREE.PlaneGeometry(3.65, carLenHalf * 2.26),
+          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.88, depthWrite: false })
         );
         shMesh.rotation.x = -Math.PI / 2;
         shMesh.position.y = 0.03;
         root.add(shMesh);
+        var shCore = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.35, carLenHalf * 1.96),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+        );
+        shCore.rotation.x = -Math.PI / 2;
+        shCore.position.y = 0.035;
+        root.add(shCore);
 
         // Animated platform-side door-open interior glow & sliding leaves (left side x = -1.35)
         if (!isAi) {
@@ -1810,10 +1864,11 @@
               refs.roofMat = mat;
               mat.roughness = 0.76; mat.metalness = 0.16; mat.envMapIntensity = 0.22;
             } else if (mName === "glass") {
-              mat.color.setHex(0x101c28);
-              mat.roughness = 0.08; mat.metalness = 0.10; mat.envMapIntensity = 1.25;
+              mat.color.setHex(0x0d1824);
+              mat.roughness = 0.08; mat.metalness = 0.15; mat.envMapIntensity = 1.25;
             } else if (mName === "dark_metal") {
-              mat.roughness = 0.46; mat.metalness = 0.68; mat.envMapIntensity = 0.45;
+              mat.color.setHex(0x1b1e23);
+              mat.roughness = 0.48; mat.metalness = 0.68; mat.envMapIntensity = 0.42;
             } else if (mName === "frame_metal") {
               mat.roughness = 0.44; mat.metalness = 0.52; mat.envMapIntensity = 0.45;
             } else if (mat.isMeshStandardMaterial) {
@@ -1970,6 +2025,22 @@
           ground.position.y = -0.35;
           ground.receiveShadow = true;
           routeGroup.add(ground);
+
+          // Soft New Territories mountain backdrop (pushed to far horizon perimeter ~620-760m so ZERO building clipping!)
+          var hkMtnMat = new THREE.MeshLambertMaterial({ color: 0x566e66 });
+          [
+            { x: -580, z: -460, r: 260, h: 128 },
+            { x: -120, z: -660, r: 290, h: 148 },
+            { x:  420, z: -580, r: 270, h: 136 },
+            { x:  700, z:  -60, r: 250, h: 122 },
+            { x: -640, z:  310, r: 260, h: 126 },
+            { x:  140, z:  680, r: 280, h: 134 }
+          ].forEach(function (mt) {
+            var mm = new THREE.Mesh(new THREE.ConeGeometry(mt.r, mt.h, 18), hkMtnMat);
+            mm.scale.set(1.65, 1.0, 0.90);
+            mm.position.set(mt.x, mt.h * 0.42 - 2.0, mt.z);
+            routeGroup.add(mm);
+          });
 
           var river = new THREE.Mesh(new THREE.PlaneGeometry(190, 900), waterMat);
           river.rotation.x = -Math.PI / 2;
@@ -2269,23 +2340,127 @@
           routeGroup.add(sleepers);
         }
 
-        // HK green LRT roadside metal guardrails along urban track edges
+        // HK urban corridor: parallel asphalt avenue, raised concrete sidewalks, metal guardrails/noise barriers & streetlights!
         if (state.routeId === "hk") {
-          var railGuardMat = new THREE.MeshStandardMaterial({ color: 0x2f6d52, roughness: 0.58, metalness: 0.35 });
+          var hkRoadTex = cloneTiledTex(sceneTex.asphalt, 2, 2, true);
+          var hkRoadMat = hkRoadTex
+            ? new THREE.MeshStandardMaterial({ color: 0xb5b3af, map: hkRoadTex, roughness: 0.93, metalness: 0.0, envMapIntensity: 0.16 })
+            : new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+          var hkWalkMat = new THREE.MeshStandardMaterial({ color: 0x8d8b84, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.15 });
+          var railGuardMat = new THREE.MeshStandardMaterial({ color: 0x2d5e48, roughness: 0.54, metalness: 0.38, envMapIntensity: 0.36 });
+          var hkRiverX2 = sampleTrack(rt.bridgeS, 0).pos.x;
+
+          for (var ui = 0; ui < 130; ui++) {
+            var us = (ui / 130) * TRACK_LEN;
+            var usp = sampleTrack(us, 0);
+            if (usp.pos.y > 0.30 || Math.abs(usp.pos.x - hkRiverX2) < 96) continue;
+            var uyaw = Math.atan2(usp.tan.x, usp.tan.z);
+            var segU = (TRACK_LEN / 130) + 1.4;
+            // Parallel city avenue on outer +X side of trackbed (breaks up flat grass completely!)
+            var avPos = usp.pos.clone().addScaledVector(usp.right, 10.2);
+            var avMesh = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.10, segU), hkRoadMat);
+            avMesh.position.set(avPos.x, -0.31, avPos.z);
+            avMesh.rotation.y = uyaw;
+            avMesh.receiveShadow = true;
+            routeGroup.add(avMesh);
+            // Concrete sidewalk strip between avenue & estates
+            var swPos = usp.pos.clone().addScaledVector(usp.right, 16.4);
+            var swMesh = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, segU), hkWalkMat);
+            swMesh.position.set(swPos.x, -0.27, swPos.z);
+            swMesh.rotation.y = uyaw;
+            swMesh.receiveShadow = true;
+            routeGroup.add(swMesh);
+          }
+
+          // Guardrails & acoustic barriers along HK urban track edges
           for (var gi = 0; gi < 65; gi++) {
             var gs = (gi * 24.5) % TRACK_LEN;
             if (Math.abs(signedDelta(gs, rt.crossingS)) < 16) continue;
             var gsp = sampleTrack(gs, 0);
             if (gsp.pos.y > 0.35) continue;
             var gyaw = Math.atan2(gsp.tan.x, gsp.tan.z);
-            [4.55].forEach(function (gxOff) {
-              var gp = gsp.pos.clone().addScaledVector(gsp.right, gxOff);
-              var bar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.85, 11.5), railGuardMat);
-              bar.position.set(gp.x, gp.y + 0.42, gp.z);
-              bar.rotation.y = gyaw;
-              routeGroup.add(bar);
-            });
+            var gp = gsp.pos.clone().addScaledVector(gsp.right, 4.6);
+            var bar = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.90, 11.8), railGuardMat);
+            bar.position.set(gp.x, gp.y + 0.45, gp.z);
+            bar.rotation.y = gyaw;
+            bar.castShadow = true;
+            routeGroup.add(bar);
+            // Top handrail metallic bar
+            var topBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 11.8), poleMat);
+            topBar.position.set(gp.x, gp.y + 0.92, gp.z);
+            topBar.rotation.y = gyaw;
+            routeGroup.add(topBar);
           }
+
+          // Instanced Hong Kong Streetlights along both sides of the urban corridor (1 draw call each!)
+          if (typeof THREE.InstancedMesh === "function") {
+            var lampN = 72;
+            var lPoleInst = new THREE.InstancedMesh(
+              new THREE.CylinderGeometry(0.08, 0.12, 6.8, 6),
+              new THREE.MeshStandardMaterial({ color: 0x676f78, roughness: 0.48, metalness: 0.62, envMapIntensity: 0.40 }),
+              lampN
+            );
+            var lHeadMat = new THREE.MeshStandardMaterial({ color: 0xfff0c4, emissive: 0xffcf70, emissiveIntensity: 0.15 });
+            stationLampMats.push(lHeadMat);
+            var lHeadInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.15, 0.16, 0.32), lHeadMat, lampN);
+            var lDummy = new THREE.Object3D();
+            var lCnt = 0;
+            for (var li = 0; li < lampN; li++) {
+              var ls = (li / lampN) * TRACK_LEN;
+              var lSide = (li % 2 === 0) ? 14.2 : -9.8;
+              var nearSt = rt.stations.some(function (st) { return Math.abs(signedDelta(ls, st.s)) < 18; });
+              if (lSide < 0 && nearSt) continue;
+              var lsp = sampleTrack(ls, lSide);
+              if (lsp.pos.y > 0.35 || Math.abs(lsp.pos.x - hkRiverX2) < 96) continue;
+              var lyaw = Math.atan2(lsp.tan.x, lsp.tan.z);
+              lDummy.position.set(lsp.pos.x, 3.1, lsp.pos.z);
+              lDummy.rotation.set(0, lyaw, 0);
+              lDummy.updateMatrix();
+              lPoleInst.setMatrixAt(lCnt, lDummy.matrix);
+              var hPos = lsp.pos.clone().addScaledVector(lsp.right, lSide > 0 ? -0.55 : 0.55);
+              lDummy.position.set(hPos.x, 6.5, hPos.z);
+              lDummy.updateMatrix();
+              lHeadInst.setMatrixAt(lCnt, lDummy.matrix);
+              lCnt++;
+            }
+            lPoleInst.count = lCnt; lPoleInst.instanceMatrix.needsUpdate = true;
+            lHeadInst.count = lCnt; lHeadInst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(lPoleInst, lHeadInst);
+          }
+        }
+
+        // Instanced Multi-Tone Muted Olive/Forest Roadside Shrubs (smooth organic crowns, 3 natural tones, zero neon green!)
+        if (typeof THREE.InstancedMesh === "function") {
+          var shrubCols = [0x3b5435, 0x2e452b, 0x4b5f3d];
+          var shrubGeo = new THREE.IcosahedronGeometry(1.05, 1);
+          var hkRivShrub = (state.routeId === "hk") ? sampleTrack(rt.bridgeS, 0).pos.x : 9999;
+          shrubCols.forEach(function (hex, scIdx) {
+            var sMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.14 });
+            treeLeavesMats.push(sMat);
+            var sInst = new THREE.InstancedMesh(shrubGeo, sMat, 75);
+            var sDum = new THREE.Object3D();
+            var sCnt = 0;
+            for (var bi = 0; bi < 75; bi++) {
+              var bs = ((bi * 21.3 + scIdx * 7.1) % TRACK_LEN);
+              if (Math.abs(signedDelta(bs, rt.crossingS)) < 22) continue;
+              var bSide = ((bi + scIdx) % 2 === 0) ? 1 : -1;
+              var bOff = state.routeId === "hk" ? (bSide > 0 ? 18.8 + (bi % 5) * 1.4 : -10.5 - (bi % 6) * 1.5) : (bSide * (9.2 + (bi % 5) * 1.8));
+              var bsp = sampleTrack(bs, bOff);
+              if (bsp.pos.y > 0.30) continue;
+              if (state.routeId === "hk" && Math.abs(bsp.pos.x - hkRivShrub) < 100) continue;
+              if (state.routeId === "jp" && bsp.pos.z > 174) continue;
+              var sx = 0.85 + ((bi * 3) % 5) * 0.22;
+              var sy = 0.55 + (bi % 3) * 0.18;
+              sDum.position.set(bsp.pos.x, sy * 0.55 - 0.35, bsp.pos.z);
+              sDum.rotation.set(0, bi * 0.9, 0);
+              sDum.scale.set(sx, sy, sx * 0.9);
+              sDum.updateMatrix();
+              sInst.setMatrixAt(sCnt++, sDum.matrix);
+            }
+            sInst.count = sCnt;
+            sInst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(sInst);
+          });
         }
 
         // Overhead contact wires above both lanes (subtle opacity so they sit cleanly against sky)
@@ -2300,12 +2475,21 @@
           routeGroup.add(new THREE.Line(wGeo, wireMat));
         });
 
-        // Stations & platforms & yellow stop lines
+        // Stations & platforms: matte-metallic steel canopies, yellow tactile edge line, benches & passengers!
         var platTex = cloneTiledTex(sceneTex.platform, 2, 10, true);
         var platMat = platTex
-          ? new THREE.MeshStandardMaterial({ color: 0xc2beb6, map: platTex, bumpMap: platTex, bumpScale: 0.03, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
+          ? new THREE.MeshStandardMaterial({ color: 0xc2beb6, map: platTex, bumpMap: platTex, bumpScale: 0.032, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
           : new THREE.MeshLambertMaterial({ color: 0xb0aba2 });
-        var canopyMat = new THREE.MeshLambertMaterial({ color: state.routeId === "jp" ? 0x245e45 : 0x1e4b82 });
+        var canopyMat = new THREE.MeshStandardMaterial({
+          color: state.routeId === "jp" ? 0x2d453b : 0x344656,
+          metalness: 0.35,
+          roughness: 0.55,
+          envMapIntensity: 0.52
+        });
+        var canopySoffitMat = new THREE.MeshStandardMaterial({ color: 0x232930, roughness: 0.85, metalness: 0.15, envMapIntensity: 0.12 });
+        var steelFrameMat = new THREE.MeshStandardMaterial({ color: 0x414952, metalness: 0.58, roughness: 0.46, envMapIntensity: 0.42 });
+        var tactileMat = new THREE.MeshStandardMaterial({ color: 0xe6b822, roughness: 0.82, metalness: 0.0, envMapIntensity: 0.16 });
+        var benchMat = new THREE.MeshStandardMaterial({ color: state.routeId === "jp" ? 0x6b533e : 0x5d6670, roughness: 0.72, metalness: 0.20, envMapIntensity: 0.22 });
         var stopLineMat = new THREE.MeshBasicMaterial({ color: 0xffd02b });
 
         rt.stations.forEach(function (st) {
@@ -2317,7 +2501,35 @@
 
           var plat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 26), platMat);
           plat.position.y = 0.45;
+          plat.receiveShadow = true;
+          plat.castShadow = true;
           sg.add(plat);
+
+          // Full-length yellow tactile / safety edge warning line on platform edge facing track (+X side)
+          var tactile = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 25.6), tactileMat);
+          tactile.position.set(1.56, 0.912, 0);
+          tactile.receiveShadow = true;
+          sg.add(tactile);
+          // Subtle under-canopy AO shadow band on platform deck for grounded depth
+          var platAo = new THREE.Mesh(
+            new THREE.PlaneGeometry(3.2, 22.4),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false })
+          );
+          platAo.rotation.x = -Math.PI / 2;
+          platAo.position.set(-0.2, 0.915, 0);
+          sg.add(platAo);
+
+          // Waiting benches (2 slatted seats along platform back)
+          [-3.8, 3.8].forEach(function (bz) {
+            var seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 2.2), benchMat);
+            seat.position.set(-1.15, 1.38, bz);
+            var back = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.46, 2.2), benchMat);
+            back.position.set(-1.40, 1.62, bz);
+            var leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.10), steelFrameMat);
+            leg1.position.set(-1.15, 1.12, bz - 0.85);
+            var leg2 = leg1.clone(); leg2.position.z = bz + 0.85;
+            sg.add(seat, back, leg1, leg2);
+          });
 
           // Kamakura weathered wooden plank fence & platform back-trim (JP route only)
           if (state.routeId === "jp") {
@@ -2328,16 +2540,30 @@
             var woodBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 25.4), woodFenceMat);
             woodBack.position.set(-1.78, 1.52, 0);
             sg.add(woodBack);
+          } else {
+            // HK LRT translucent rear shelter glass/metal railing along platform back
+            var hkBack = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.15, 24.8), steelFrameMat);
+            hkBack.position.set(-1.82, 1.48, 0);
+            sg.add(hkBack);
           }
 
-          var roof = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.24, 22), canopyMat);
-          roof.position.y = 3.6;
+          // Multi-layered metallic station canopy (fascia + dark underside soffit + structural ribs + thick columns)
+          var roof = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.28, 22.6), canopyMat);
+          roof.position.y = 3.68;
+          roof.castShadow = true;
+          roof.receiveShadow = true;
           sg.add(roof);
+          var soffit = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.08, 22.0), canopySoffitMat);
+          soffit.position.y = 3.52;
+          sg.add(soffit);
 
-          [-8, 0, 8].forEach(function (pz) {
-            var col = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 0.22), poleMat);
-            col.position.set(-1.3, 2.1, pz);
-            sg.add(col);
+          [-8.5, -2.8, 2.8, 8.5].forEach(function (pz) {
+            var col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.75, 0.28), steelFrameMat);
+            col.position.set(-1.35, 2.25, pz);
+            col.castShadow = true;
+            var rib = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 0.18), steelFrameMat);
+            rib.position.set(0.05, 3.48, pz);
+            sg.add(col, rib);
           });
 
           // Station name boards: front/back hanging board (readable from cab & overpass) + trackside board
@@ -2624,13 +2850,40 @@
         });
         routeGroup.add(obG);
 
-        // Buildings (HK uses real hk_facade.jpg + night emissiveMap; JP uses low-rise Kamakura timber houses + kawara tile roofs!)
+        // Helper: scale BoxGeometry UVs accurately to building dimensions (w/14, h/18) so windows never squash!
+        function makeAspectBoxGeo(bw, bh, bd, tileW, tileH) {
+          var geo = new THREE.BoxGeometry(bw, bh, bd);
+          var uv = geo.attributes.uv;
+          // Three.js BoxGeometry groups: 0:+X (bd x bh), 1:-X (bd x bh), 2:+Y (bw x bd), 3:-Y (bw x bd), 4:+Z (bw x bh), 5:-Z (bw x bh)
+          var scales = [
+            [bd / tileW, bh / tileH],
+            [bd / tileW, bh / tileH],
+            [bw / tileW, bd / tileW],
+            [bw / tileW, bd / tileW],
+            [bw / tileW, bh / tileH],
+            [bw / tileW, bh / tileH]
+          ];
+          for (var face = 0; face < 6; face++) {
+            var su = Math.max(0.5, scales[face][0]);
+            var sv = Math.max(0.5, scales[face][1]);
+            for (var vi = 0; vi < 4; vi++) {
+              var idx = face * 4 + vi;
+              uv.setXY(idx, uv.getX(idx) * su, uv.getY(idx) * sv);
+            }
+          }
+          uv.needsUpdate = true;
+          return geo;
+        }
+
+        // Buildings (HK uses real hk_facade.jpg with dynamic UV aspect ratio + podiums + distant skyline; JP uses Kamakura timber houses!)
         var jpRoofMat = null;
+        var hkPodiumMat = new THREE.MeshStandardMaterial({ color: 0x88857d, roughness: 0.90, metalness: 0.05, envMapIntensity: 0.16 });
+        var hkAwningMat = new THREE.MeshStandardMaterial({ color: 0x4b565e, roughness: 0.60, metalness: 0.35, envMapIntensity: 0.32 });
         if (state.routeId === "hk" && sceneTex.hkFacade) {
-          var hkTints = [0xe8e5de, 0xdfd8ce, 0xd5dbe2, 0xe2d6c4];
+          var hkTints = [0xe4e0d8, 0xdad3c8, 0xd2d7dd, 0xded2c1];
           for (var hti = 0; hti < hkTints.length; hti++) {
-            var fMap = cloneTiledTex(sceneTex.hkFacade, 1, 2, true);
-            var eMap = sceneTex.hkFacadeEmissive ? cloneTiledTex(sceneTex.hkFacadeEmissive, 1, 2, false) : null;
+            var fMap = cloneTiledTex(sceneTex.hkFacade, 1, 1, true);
+            var eMap = sceneTex.hkFacadeEmissive ? cloneTiledTex(sceneTex.hkFacadeEmissive, 1, 1, false) : null;
             var hkBm = new THREE.MeshStandardMaterial({
               color: hkTints[hti],
               map: fMap,
@@ -2641,7 +2894,7 @@
               emissiveIntensity: 0.0,
               roughness: 0.88,
               metalness: 0.04,
-              envMapIntensity: 0.20
+              envMapIntensity: 0.18
             });
             hkBm.userData = { isFacadeEmissive: true, dayMap: fMap, nightMap: eMap };
             bldgMaterials.push(hkBm);
@@ -2678,8 +2931,8 @@
             bldgMaterials.push(bm);
           }
         }
-        var trunkMat = new THREE.MeshLambertMaterial({ color: 0x6b472a });
-        var leafMat = new THREE.MeshLambertMaterial({ color: 0x3b8c4e });
+        var trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4028 });
+        var leafMat = new THREE.MeshStandardMaterial({ color: 0x3e5c3a, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14 });
         treeLeavesMats.push(leafMat);
 
         // Trackside Kamakura weathered wooden fence posts along coastal & village segments (JP route only)
@@ -2740,16 +2993,27 @@
               hGroup.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
               routeGroup.add(hGroup);
             } else {
-              var bh = 11 + ((j * 13) % 24);
-              var bMesh = new THREE.Mesh(
-                new THREE.BoxGeometry(10 + (j % 5) * 2, bh, 10 + (j % 4) * 2),
-                bldgMaterials[j % bldgMaterials.length]
-              );
-              bMesh.position.set(bp.pos.x, bh / 2 - 0.35, bp.pos.z);
-              bMesh.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
+              var bw = 12 + (j % 4) * 3;
+              var bd = 12 + (j % 3) * 3;
+              var bh = 18 + ((j * 13) % 28);
+              var bGrp = new THREE.Group();
+              var bGeo = makeAspectBoxGeo(bw, bh, bd, 14, 18);
+              var bMesh = new THREE.Mesh(bGeo, bldgMaterials[j % bldgMaterials.length]);
+              bMesh.position.y = bh / 2;
               bMesh.castShadow = true;
               bMesh.receiveShadow = true;
-              routeGroup.add(bMesh);
+              bGrp.add(bMesh);
+              // Ground-level concrete retail podium + corrugated awning canopy (grounded flush at y = -0.35!)
+              var podH = 4.2;
+              var pod = new THREE.Mesh(new THREE.BoxGeometry(bw + 2.2, podH, bd + 2.2), hkPodiumMat);
+              pod.position.y = podH / 2;
+              pod.castShadow = true; pod.receiveShadow = true;
+              var awn = new THREE.Mesh(new THREE.BoxGeometry(bw + 3.4, 0.25, bd + 3.4), hkAwningMat);
+              awn.position.y = podH + 0.15;
+              bGrp.add(pod, awn);
+              bGrp.position.set(bp.pos.x, -0.35, bp.pos.z);
+              bGrp.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
+              routeGroup.add(bGrp);
             }
           } else {
             var tg;
@@ -2778,6 +3042,28 @@
             }
             tg.position.set(bp.pos.x, -0.35, bp.pos.z);
             routeGroup.add(tg);
+          }
+        }
+
+        // Second-tier distant Hong Kong public housing skyline clusters (eliminates lone solitary tower feel!)
+        if (state.routeId === "hk" && bldgMaterials.length) {
+          var hkRivFar = sampleTrack(rt.bridgeS, 0).pos.x;
+          for (var dk = 0; dk < 54; dk++) {
+            var ds = (dk * 29.6 + 11) % TRACK_LEN;
+            var dSide = (dk % 2 === 0) ? 1 : -1;
+            var dDist = 66 + ((dk * 17) % 68);
+            var dp = sampleTrack(ds, dSide * dDist);
+            if (Math.abs(dp.pos.x - hkRivFar) < 112) continue;
+            var dbw = 14 + (dk % 4) * 3.5;
+            var dbd = 14 + (dk % 3) * 3.5;
+            var dbh = 26 + ((dk * 19) % 34);
+            var dbMesh = new THREE.Mesh(
+              makeAspectBoxGeo(dbw, dbh, dbd, 14, 18),
+              bldgMaterials[(dk + 1) % bldgMaterials.length]
+            );
+            dbMesh.position.set(dp.pos.x, dbh / 2 - 0.35, dp.pos.z);
+            dbMesh.rotation.y = Math.atan2(dp.tan.x, dp.tan.z) + (dk % 3) * 0.12;
+            routeGroup.add(dbMesh);
           }
         }
 
@@ -2894,7 +3180,7 @@
         if (!camera || !trackCurve) return;
         var rt = ROUTES[state.routeId];
         var fovMap = { 24: 66, 35: 50, 50: 36, 85: 22, 135: 14 };
-        var desiredFov = state.photoMode ? (fovMap[state.focalMm] || 50) : (state.camMode === "cab" ? 58 : (state.camMode === "platform" ? 26 : 48));
+        var desiredFov = state.photoMode ? (fovMap[state.focalMm] || 50) : (state.camMode === "cab" ? 56 : (state.camMode === "platform" ? 26 : 44));
         if (Math.abs(camera.fov - desiredFov) > 0.2) {
           camera.fov = desiredFov;
           camera.updateProjectionMatrix();
@@ -2905,10 +3191,10 @@
           var baseYaw = Math.atan2(sp.tan.x, sp.tan.z) + Math.PI + state.orbitYaw;
           var effDist = state.orbitDist + (state.routeId === "jp" ? 5.5 : 0.0);
           var cx = sp.pos.x + Math.sin(baseYaw) * Math.cos(state.orbitPitch) * effDist;
-          var cy = Math.max(1.4, sp.pos.y + 1.85 + Math.sin(state.orbitPitch) * effDist);
+          var cy = Math.max(1.35, sp.pos.y + 1.55 + Math.sin(state.orbitPitch) * effDist);
           var cz = sp.pos.z + Math.cos(baseYaw) * Math.cos(state.orbitPitch) * effDist;
           camera.position.set(cx, cy, cz);
-          camera.lookAt(sp.pos.x, sp.pos.y + 1.95, sp.pos.z);
+          camera.lookAt(sp.pos.x, sp.pos.y + 2.02, sp.pos.z);
         } else if (state.camMode === "cab") {
           var noseOff = (state.routeId === "jp" && jpCar1Group) ? 9.8 : 5.4;
           var cp = sampleTrack(state.s + noseOff, -2.2);
@@ -3998,6 +4284,10 @@
         }
         if (skyDome && camera) {
           skyDome.position.copy(camera.position);
+        }
+        if (cloudGroup && camera) {
+          cloudGroup.position.set(camera.position.x, 0, camera.position.z);
+          if (!state.paused) cloudGroup.rotation.y += dt * 0.0022;
         }
 
         // Subtle animated water ripples & coastal foam pulse
