@@ -69,11 +69,14 @@
       position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 48px));
       left: 50%; transform: translateX(-50%);
       z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 7px;
-      pointer-events: none; width: calc(100% - 24px); max-width: 420px;
+      pointer-events: none; width: calc(100% - 20px); max-width: 440px;
     }
-    .signs-row { display: flex; align-items: center; gap: 10px; }
+    .signs-row {
+      display: flex; align-items: center; justify-content: center;
+      flex-wrap: wrap; gap: 8px; row-gap: 6px; width: 100%;
+    }
     .speed-sign {
-      width: 44px; height: 44px; border-radius: 50%;
+      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
       background: #fff; color: #161c24; border: 4px solid #d62d2d;
       display: grid; place-items: center; font-weight: 900; font-size: 17px;
       box-shadow: 0 3px 10px rgba(0,0,0,0.35);
@@ -82,6 +85,7 @@
       background: var(--panel); border: 1.5px solid var(--border);
       border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 800;
       display: inline-flex; align-items: center; gap: 6px;
+      white-space: nowrap; flex-shrink: 0;
       box-shadow: 0 3px 10px rgba(0,0,0,0.3);
     }
     .signal-pill.stop { border-color: #ff6b6b; color: #ffd4d4; }
@@ -253,8 +257,8 @@
 
     /* Mobile & narrow viewport compact adjustments */
     @media (max-width: 820px) {
-      .center-hud { top: max(98px, calc(env(safe-area-inset-top) + 90px)); }
-      .toast { top: max(154px, calc(env(safe-area-inset-top) + 146px)); }
+      .center-hud { top: max(112px, calc(env(safe-area-inset-top) + 104px)); }
+      .toast { top: max(178px, calc(env(safe-area-inset-top) + 170px)); }
     }
     @media (max-width: 640px) {
       .tab-btn { font-size: 11.5px; padding: 5px 8px; }
@@ -264,9 +268,12 @@
       .ctrl-row { justify-content: stretch; }
       .ctrl-btn { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 12px; }
       .speed-num { font-size: 26px; }
-      .center-hud { top: max(92px, calc(env(safe-area-inset-top) + 84px)); }
+      .center-hud { top: max(118px, calc(env(safe-area-inset-top) + 110px)); }
+      .signs-row { gap: 6px; row-gap: 6px; }
+      .speed-sign { width: 38px; height: 38px; border-width: 3.5px; font-size: 15px; }
+      .signal-pill { font-size: 11.5px; padding: 4px 10px; }
       .spotter-bar { bottom: max(188px, calc(env(safe-area-inset-bottom) + 180px)); left: 10px; right: 10px; justify-content: center; }
-      .toast { top: max(152px, calc(env(safe-area-inset-top) + 144px)); }
+      .toast { top: max(188px, calc(env(safe-area-inset-top) + 180px)); }
       .cab-pillar-l, .cab-pillar-r { width: 10px; }
     }
 
@@ -753,13 +760,16 @@
         autoDrive: false,
         paused: false,
         // Train kinematics
-        s: 20, // arc length position (0..TRACK_LEN)
+        s: 2, // arc length position (0..TRACK_LEN), parked neatly beside Tuen Mun Pier (side: -1)
         speedMs: 0,
         prevSpeedMs: 0,
         pitchSmooth: 0,
         notch: 0, // -5=EB, -4..-1 brake, 0 coast, 1..4 power
         doorOpen: false,
+        doorSide: -1,
         doorAnim: 0,
+        doorAnimLeft: 0,
+        doorAnimRight: 0,
         score: 0,
         combo: 0,
         etaSec: 32,
@@ -1041,7 +1051,7 @@
       var groundMat = null, groundTex = null, sandTex = null, shadowBlobTex = null;
       var waterMat = null, waterBumpTex = null, shoreFoamMesh = null;
       var fumiArms = [], fumiLamps = [];
-      var stationPassengers = [], coastalCars = [], seagulls = [], trainDoorGlows = [];
+      var stationPassengers = [], coastalCars = [], seagulls = [], glbDoorLeaves = [], trainCabinLightMats = [];
       var landmarkAnchors = { fuji: null, torii: null, enoshima: null };
       var treeLeavesMats = [];
       var stationLampMats = [];
@@ -1188,6 +1198,25 @@
           if (d < bestDist) { bestDist = d; bestIdx = i; }
         }
         state.targetStIdx = bestIdx;
+      }
+
+      function getNearestStation(sVal) {
+        var rt = ROUTES[state.routeId];
+        if (!rt || !rt.stations.length) return null;
+        var best = rt.stations[0], bestDist = Infinity;
+        for (var i = 0; i < rt.stations.length; i++) {
+          var d = Math.abs(signedDelta(sVal, rt.stations[i].s));
+          if (d < bestDist) { bestDist = d; best = rt.stations[i]; }
+        }
+        return { station: best, dist: bestDist };
+      }
+
+      function getActivePlatformSide() {
+        var info = getNearestStation(state.s);
+        if (info && info.station && typeof info.station.side === "number") {
+          return info.station.side; // -1 = left side platform (+X_local), +1 = right island platform (-X_local)
+        }
+        return -1;
       }
 
       var bldgMaterials = [];
@@ -1602,6 +1631,10 @@
         for (var hi = 0; hi < trainHeadlightMats.length; hi++) {
           if (trainHeadlightMats[hi]) trainHeadlightMats[hi].emissiveIntensity = hlPower;
         }
+        var cabPower = state.timeMode === "night" ? 1.55 : (state.timeMode === "dusk" ? 1.15 : 0.72);
+        for (var cli = 0; cli < trainCabinLightMats.length; cli++) {
+          if (trainCabinLightMats[cli]) trainCabinLightMats[cli].emissiveIntensity = cabPower;
+        }
         for (var b = 0; b < bldgMaterials.length; b++) {
           var bm = bldgMaterials[b];
           if (bm && bm.userData) {
@@ -1789,27 +1822,6 @@
         shCore.position.y = 0.035;
         root.add(shCore);
 
-        // Animated platform-side door-open interior glow & sliding leaves (left side x = -1.35)
-        if (!isAi) {
-          var doorOffsets = carLenHalf > 7 ? [-7.7, -2.9, 2.9, 7.7] : [-3.05, 0.05, 3.15];
-          var glowMat = new THREE.MeshBasicMaterial({ color: 0xffe4a8, transparent: true, opacity: 0.0 });
-          var leafMat = new THREE.MeshLambertMaterial({ color: carLenHalf > 7 ? 0x3e6e4e : 0xd95a2b });
-          doorOffsets.forEach(function (dz) {
-            var glow = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.86), glowMat);
-            glow.rotation.y = -Math.PI / 2;
-            glow.position.set(-1.355, 1.72, dz);
-            root.add(glow);
-            var leafL = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.56), leafMat);
-            leafL.position.set(-1.37, 1.72, dz - 0.30);
-            leafL.visible = false;
-            var leafR = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.86, 0.56), leafMat);
-            leafR.position.set(-1.37, 1.72, dz + 0.30);
-            leafR.visible = false;
-            root.add(leafL, leafR);
-            trainDoorGlows.push({ glow: glow, mat: glowMat, leafL: leafL, leafR: leafR, baseZ: dz });
-          });
-        }
-
         if (isFront && !isAi) {
           var beamMat = new THREE.MeshBasicMaterial({
             color: 0xfff4c2, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide
@@ -1843,6 +1855,19 @@
         var model = gltfScene.clone(true);
         var refs = { bodyMat: null, stripeMat: null, skirtMat: null, roofMat: null };
         model.traverse(function (node) {
+          if (!isAi && node.name && node.name.indexOf("DoorFold_") === 0) {
+            var dParts = node.name.split("_");
+            var isPSide = (dParts[1] === "P"); // +X_local = train LEFT (station.side === -1), -X_local = train RIGHT (station.side === +1)
+            var isLeftLeaf = (dParts[3] === "L");
+            // Swing cleanly INWARD into dark cabin interior (zero overlap with adjacent side windows!)
+            var foldDir = isPSide ? (isLeftLeaf ? 1 : -1) : (isLeftLeaf ? -1 : 1);
+            glbDoorLeaves.push({
+              node: node,
+              side: isPSide ? "left" : "right",
+              dir: foldDir,
+              baseRotY: node.rotation.y
+            });
+          }
           if (!node.isMesh) return;
           node.castShadow = true;
           node.receiveShadow = true;
@@ -1858,6 +1883,9 @@
             if (mName === "lrt_side_pbr") {
               mat.color.setHex(0xffffff);
               mat.envMapIntensity = 0.62;
+            } else if (mName === "lrt_front_pbr") {
+              mat.color.setHex(0xffffff);
+              mat.envMapIntensity = 0.44;
             } else if (mName.indexOf("_pbr") !== -1) {
               mat.color.setHex(0xffffff);
               mat.envMapIntensity = 0.40;
@@ -1877,9 +1905,18 @@
               refs.roofMat = mat;
               mat.roughness = 0.74; mat.metalness = 0.18; mat.envMapIntensity = 0.24;
             } else if (mName === "glass") {
-              mat.color.setHex(0x1a2832);
-              mat.roughness = 0.06; mat.metalness = 0.15; mat.envMapIntensity = 1.50;
-              mat.transparent = true; mat.opacity = 0.85; mat.depthWrite = false;
+              mat.color.setHex(0x16222c);
+              mat.roughness = 0.06; mat.metalness = 0.20; mat.envMapIntensity = 1.50;
+              mat.transparent = true; mat.opacity = 0.88; mat.depthWrite = false;
+            } else if (mName === "interior") {
+              mat.color.setHex(0x111419);
+              mat.roughness = 0.96; mat.metalness = 0.0; mat.envMapIntensity = 0.04;
+            } else if (mName === "cabin_light") {
+              mat.color.setHex(0xffe6b0);
+              mat.emissive = new THREE.Color(0xffdfa0);
+              mat.emissiveIntensity = state.timeMode === "night" ? 1.55 : (state.timeMode === "dusk" ? 1.15 : 0.72);
+              mat.roughness = 0.35; mat.metalness = 0.0;
+              trainCabinLightMats.push(mat);
             } else if (mName === "dark_metal") {
               mat.color.setHex(0x22252a);
               mat.roughness = 0.50; mat.metalness = 0.60; mat.envMapIntensity = 0.46;
@@ -1887,7 +1924,7 @@
               mat.roughness = 0.62; mat.metalness = 0.25; mat.envMapIntensity = 0.32;
             } else if (mName === "headlight") {
               mat.color.setHex(0xfff5dc);
-              mat.emissive = new THREE.Color(0xfff2cc);
+              mat.emissive = new THREE.Color(0xfff0c8);
               mat.emissiveIntensity = state.timeMode === "night" ? 3.2 : (state.timeMode === "dusk" ? 2.4 : 1.4);
               mat.roughness = 0.12; mat.metalness = 0.0;
               trainHeadlightMats.push(mat);
@@ -1955,14 +1992,14 @@
           );
         }
 
-        loadOne("hk_lrt", "./models/hk_lrt.glb?v=4", function (sc) {
+        loadOne("hk_lrt", "./models/hk_lrt.glb?v=6", function (sc) {
           hkCar1Group = cloneGlbTrain(sc, true, false, false);
           hkCar2Group = cloneGlbTrain(sc, false, false, false);
           hkAiGroup   = cloneGlbTrain(sc, true, true, false);
           scene.add(hkCar1Group, hkCar2Group, hkAiGroup);
           swapActiveTrainMeshes();
         });
-        loadOne("jp_enoden", "./models/jp_enoden.glb?v=4", function (sc) {
+        loadOne("jp_enoden", "./models/jp_enoden.glb?v=6", function (sc) {
           jpCar1Group = cloneGlbTrain(sc, true, false, true);
           jpAiGroup   = cloneGlbTrain(sc, true, true, true);
           scene.add(jpCar1Group, jpAiGroup);
@@ -2305,8 +2342,9 @@
             routeGroup.add(rMesh);
           });
 
-          // Overhead catenary portal every 10 segments (uses gantry.glb when loaded!)
-          if (i % 10 === 0) {
+          // Overhead catenary portal every 10 segments (skip directly inside station platforms so no pole pierces decks!)
+          var insideStation = rt.stations.some(function (st) { return Math.abs(signedDelta(sPos, st.s)) < 13.5; });
+          if (i % 10 === 0 && !insideStation) {
             var gPole;
             if (glbTemplates.gantry) {
               gPole = glbTemplates.gantry.clone(true);
@@ -2518,142 +2556,254 @@
         var stopLineMat = new THREE.MeshBasicMaterial({ color: 0xffd02b });
 
         rt.stations.forEach(function (st) {
-          var sp = sampleTrack(st.s, -5.6);
-          var yaw = Math.atan2(sp.tan.x, sp.tan.z);
-          var sg = new THREE.Group();
-          sg.position.set(sp.pos.x, sp.pos.y, sp.pos.z);
-          sg.rotation.y = yaw;
-
-          var plat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 26), platMat);
-          plat.position.y = 0.45;
-          plat.receiveShadow = true;
-          plat.castShadow = true;
-          sg.add(plat);
-
-          // Full-length yellow tactile / safety edge warning line on platform edge facing track (+X side)
-          var tactile = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 25.6), tactileMat);
-          tactile.position.set(1.56, 0.912, 0);
-          tactile.receiveShadow = true;
-          sg.add(tactile);
-          // Subtle under-canopy AO shadow band on platform deck for grounded depth
-          var platAo = new THREE.Mesh(
-            new THREE.PlaneGeometry(3.2, 22.4),
-            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false })
-          );
-          platAo.rotation.x = -Math.PI / 2;
-          platAo.position.set(-0.2, 0.915, 0);
-          sg.add(platAo);
-
-          // Waiting benches (2 slatted seats along platform back)
-          [-3.8, 3.8].forEach(function (bz) {
-            var seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 2.2), benchMat);
-            seat.position.set(-1.15, 1.38, bz);
-            var back = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.46, 2.2), benchMat);
-            back.position.set(-1.40, 1.62, bz);
-            var leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.10), steelFrameMat);
-            leg1.position.set(-1.15, 1.12, bz - 0.85);
-            var leg2 = leg1.clone(); leg2.position.z = bz + 0.85;
-            sg.add(seat, back, leg1, leg2);
-          });
-
-          // Kamakura weathered wooden plank fence & platform back-trim (JP route only)
-          if (state.routeId === "jp") {
-            var wpTex = cloneTiledTex(sceneTex.jpWoodPlank, 6, 1, true);
-            var woodFenceMat = wpTex
-              ? new THREE.MeshStandardMaterial({ color: 0xc2b9ae, map: wpTex, bumpMap: wpTex, bumpScale: 0.035, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
-              : new THREE.MeshLambertMaterial({ color: 0x6f5a46 });
-            var woodBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 25.4), woodFenceMat);
-            woodBack.position.set(-1.78, 1.52, 0);
-            sg.add(woodBack);
-          } else {
-            // HK LRT translucent rear shelter glass/metal railing along platform back
-            var hkBack = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.15, 24.8), steelFrameMat);
-            hkBack.position.set(-1.82, 1.48, 0);
-            sg.add(hkBack);
-          }
-
-          // Multi-layered metallic station canopy (fascia + dark underside soffit + structural ribs + thick columns)
-          var roof = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.28, 22.6), canopyMat);
-          roof.position.y = 3.68;
-          roof.castShadow = true;
-          roof.receiveShadow = true;
-          sg.add(roof);
-          var soffit = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.08, 22.0), canopySoffitMat);
-          soffit.position.y = 3.52;
-          sg.add(soffit);
-
-          [-8.5, -2.8, 2.8, 8.5].forEach(function (pz) {
-            var col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.75, 0.28), steelFrameMat);
-            col.position.set(-1.35, 2.25, pz);
-            col.castShadow = true;
-            var rib = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 0.18), steelFrameMat);
-            rib.position.set(0.05, 3.48, pz);
-            sg.add(col, rib);
-          });
-
-          // Station name boards: front/back hanging board (readable from cab & overpass) + trackside board
+          var isIsland = (st.side > 0);
           var signTex = makeSignTexture(st.name, state.routeId === "jp" ? "#1d573e" : "#183e6e", "#fff");
-          var signMat = new THREE.MeshBasicMaterial({ map: signTex, side: THREE.DoubleSide });
-          var boardFront = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), signMat);
-          boardFront.position.set(0, 4.35, 0);
-          sg.add(boardFront);
-          var boardSide = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.2), signMat);
-          boardSide.position.set(1.92, 3.05, 0);
-          boardSide.rotation.y = Math.PI / 2;
-          sg.add(boardSide);
-
-          // Platform lamp glow
+          var signMatFront = new THREE.MeshBasicMaterial({ map: signTex });
+          function makeDoubleSidedBoard(w, h) {
+            var bg = new THREE.Group();
+            var f1 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMatFront);
+            f1.position.z = 0.015;
+            var f2 = new THREE.Mesh(new THREE.PlaneGeometry(w, h), signMatFront);
+            f2.position.z = -0.015;
+            f2.rotation.y = Math.PI;
+            bg.add(f1, f2);
+            return bg;
+          }
           var lm = new THREE.MeshStandardMaterial({ color: 0xfff4c2, emissive: 0xffd166, emissiveIntensity: 0.2 });
           stationLampMats.push(lm);
-          [-6, 6].forEach(function (lz) {
-            var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 1.8), lm);
-            lamp.position.set(0, 3.45, lz);
-            sg.add(lamp);
-          });
-
-          // HK Octopus Card Readers (八達通拍卡機) at platform ends (HK route only)
-          if (state.routeId === "hk") {
-            var octoPostMat = new THREE.MeshLambertMaterial({ color: 0x3b4450 });
-            var octoHeadMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
-            [-10.5, 10.5].forEach(function (oz) {
-              var op = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 8), octoPostMat);
-              op.position.set(-0.95, 1.45, oz);
-              var oh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.16), octoHeadMat);
-              oh.position.set(-0.95, 2.08, oz);
-              sg.add(op, oh);
-            });
-          }
-
-          // Waiting passengers (animated to walk toward doors & board when train opens doors!)
           var pCols = [0xe74c3c, 0x3498db, 0xf1c40f, 0x9b59b6];
-          for (var pi = 0; pi < 3; pi++) {
-            var pGrp = new THREE.Group();
-            var pm = new THREE.Mesh(
-              new THREE.CylinderGeometry(0.2, 0.26, 1.15, 8),
-              new THREE.MeshLambertMaterial({ color: pCols[(pi + st.s) % pCols.length] })
+          var spCenter = sampleTrack(st.s, isIsland ? 0.0 : -5.6);
+          var yaw = Math.atan2(spCenter.tan.x, spCenter.tan.z);
+
+          if (!isIsland) {
+            // === SIDE PLATFORM (station.side === -1 -> train LEFT / +X_local at laneOffset -5.6) ===
+            // Note: in sg local space (rotation.y = yaw), -X faces the player track (-2.2) and +X is the outer back edge!
+            var sg = new THREE.Group();
+            sg.position.set(spCenter.pos.x, spCenter.pos.y, spCenter.pos.z);
+            sg.rotation.y = yaw;
+
+            var plat = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.9, 26), platMat);
+            plat.position.y = 0.45;
+            plat.receiveShadow = true;
+            plat.castShadow = true;
+            sg.add(plat);
+
+            // Full-length yellow tactile / safety edge warning line on trackside edge (-X facing player track!)
+            var tactile = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.025, 25.6), tactileMat);
+            tactile.position.set(-1.56, 0.912, 0);
+            tactile.receiveShadow = true;
+            sg.add(tactile);
+            var platAo = new THREE.Mesh(
+              new THREE.PlaneGeometry(3.2, 22.4),
+              new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.16, depthWrite: false })
             );
-            pm.position.y = 0.58;
-            var hd = new THREE.Mesh(
-              new THREE.SphereGeometry(0.22, 8, 8),
-              new THREE.MeshLambertMaterial({ color: 0xffdbac })
-            );
-            hd.position.y = 1.35;
-            pGrp.add(pm, hd);
-            var homeZ = -5 + pi * 5;
-            pGrp.position.set(0.65, 0.90, homeZ);
-            sg.add(pGrp);
-            stationPassengers.push({
-              group: pGrp,
-              stationS: st.s,
-              homeX: 0.65,
-              homeZ: homeZ,
-              prog: 0
+            platAo.rotation.x = -Math.PI / 2;
+            platAo.position.set(0.2, 0.915, 0);
+            sg.add(platAo);
+
+            // Waiting benches along outer platform back (+X)
+            [-3.8, 3.8].forEach(function (bz) {
+              var seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.10, 2.2), benchMat);
+              seat.position.set(1.15, 1.38, bz);
+              var back = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.46, 2.2), benchMat);
+              back.position.set(1.40, 1.62, bz);
+              var leg1 = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.44, 0.10), steelFrameMat);
+              leg1.position.set(1.15, 1.12, bz - 0.85);
+              var leg2 = leg1.clone(); leg2.position.z = bz + 0.85;
+              sg.add(seat, back, leg1, leg2);
+            });
+
+            if (state.routeId === "jp") {
+              var wpTex = cloneTiledTex(sceneTex.jpWoodPlank, 6, 1, true);
+              var woodFenceMat = wpTex
+                ? new THREE.MeshStandardMaterial({ color: 0xc2b9ae, map: wpTex, bumpMap: wpTex, bumpScale: 0.035, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
+                : new THREE.MeshLambertMaterial({ color: 0x6f5a46 });
+              var woodBack = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.35, 25.4), woodFenceMat);
+              woodBack.position.set(1.78, 1.52, 0);
+              sg.add(woodBack);
+            } else {
+              var hkBack = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.15, 24.8), steelFrameMat);
+              hkBack.position.set(1.82, 1.48, 0);
+              sg.add(hkBack);
+            }
+
+            var roof = new THREE.Mesh(new THREE.BoxGeometry(4.35, 0.28, 22.6), canopyMat);
+            roof.position.y = 3.68;
+            roof.castShadow = true;
+            roof.receiveShadow = true;
+            sg.add(roof);
+            var soffit = new THREE.Mesh(new THREE.BoxGeometry(3.95, 0.08, 22.0), canopySoffitMat);
+            soffit.position.y = 3.52;
+            sg.add(soffit);
+
+            [-8.5, -2.8, 2.8, 8.5].forEach(function (pz) {
+              var col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.75, 0.28), steelFrameMat);
+              col.position.set(1.35, 2.25, pz);
+              col.castShadow = true;
+              var rib = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 0.18), steelFrameMat);
+              rib.position.set(-0.05, 3.48, pz);
+              sg.add(col, rib);
+            });
+
+            var boardFront = makeDoubleSidedBoard(4.4, 1.1);
+            boardFront.position.set(0, 4.35, 0);
+            sg.add(boardFront);
+            var boardSide = makeDoubleSidedBoard(5.4, 1.2);
+            boardSide.position.set(-1.92, 3.05, 0);
+            boardSide.rotation.y = Math.PI / 2;
+            sg.add(boardSide);
+
+            [-6, 6].forEach(function (lz) {
+              var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 1.8), lm);
+              lamp.position.set(0, 3.45, lz);
+              sg.add(lamp);
+            });
+
+            if (state.routeId === "hk") {
+              var octoPostMat = new THREE.MeshLambertMaterial({ color: 0x3b4450 });
+              var octoHeadMat = new THREE.MeshLambertMaterial({ color: 0xf59e0b });
+              [-10.5, 10.5].forEach(function (oz) {
+                var op = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 1.15, 8), octoPostMat);
+                op.position.set(0.95, 1.45, oz);
+                var oh = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 0.16), octoHeadMat);
+                oh.position.set(0.95, 2.08, oz);
+                sg.add(op, oh);
+              });
+            }
+
+            // Waiting passengers standing near trackside (-X) and walking -X into the open LEFT train doors!
+            for (var pi = 0; pi < 3; pi++) {
+              var pGrp = new THREE.Group();
+              var pm = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.2, 0.26, 1.15, 8),
+                new THREE.MeshLambertMaterial({ color: pCols[(pi + st.s) % pCols.length] })
+              );
+              pm.position.y = 0.58;
+              var hd = new THREE.Mesh(
+                new THREE.SphereGeometry(0.22, 8, 8),
+                new THREE.MeshLambertMaterial({ color: 0xffdbac })
+              );
+              hd.position.y = 1.35;
+              pGrp.add(pm, hd);
+              var homeZ = -5 + pi * 5;
+              pGrp.position.set(-0.65, 0.90, homeZ);
+              sg.add(pGrp);
+              stationPassengers.push({
+                group: pGrp,
+                stationS: st.s,
+                homeX: -0.65,
+                homeZ: homeZ,
+                walkDir: -1,
+                prog: 0
+              });
+            }
+
+            routeGroup.add(sg);
+          } else {
+            // === CURVED ISLAND PLATFORM (station.side === +1 -> train RIGHT / -X_local at laneOffset 0.0) ===
+            // Built in 5 curve-following segments (width 1.52m between -2.2 and +2.2 tracks -> ~12cm clean gap, zero clipping!)
+            var segOffsets = [-9.6, -4.8, 0.0, 4.8, 9.6];
+            segOffsets.forEach(function (ds, segIdx) {
+              var spSeg = sampleTrack(st.s + ds, 0.0);
+              var segYaw = Math.atan2(spSeg.tan.x, spSeg.tan.z);
+              var segG = new THREE.Group();
+              segG.position.set(spSeg.pos.x, spSeg.pos.y, spSeg.pos.z);
+              segG.rotation.y = segYaw;
+
+              var deck = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.90, 5.05), platMat);
+              deck.position.y = 0.45;
+              deck.receiveShadow = true;
+              deck.castShadow = true;
+              segG.add(deck);
+
+              // Yellow tactile safety lines along BOTH trackside edges (+0.60 faces player track, -0.60 faces AI track)
+              [-0.60, 0.60].forEach(function (tx) {
+                var tac = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.025, 4.95), tactileMat);
+                tac.position.set(tx, 0.912, 0);
+                tac.receiveShadow = true;
+                segG.add(tac);
+              });
+
+              // Slim central metallic canopy & dark soffit (width 1.66m clear of both pantographs at ±2.2m!)
+              var iRoof = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.24, 5.05), canopyMat);
+              iRoof.position.y = 3.68;
+              iRoof.castShadow = true;
+              iRoof.receiveShadow = true;
+              segG.add(iRoof);
+              var iSoffit = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.07, 4.95), canopySoffitMat);
+              iSoffit.position.y = 3.53;
+              segG.add(iSoffit);
+
+              // Central canopy steel columns at ends & mid-spans
+              if (segIdx !== 2) {
+                var iCol = new THREE.Mesh(new THREE.BoxGeometry(0.20, 2.75, 0.20), steelFrameMat);
+                iCol.position.set(0, 2.25, 0);
+                iCol.castShadow = true;
+                var iRib = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.14, 0.16), steelFrameMat);
+                iRib.position.set(0, 3.48, 0);
+                segG.add(iCol, iRib);
+              }
+              if (segIdx === 1 || segIdx === 3) {
+                var iLamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 1.5), lm);
+                iLamp.position.set(0, 3.46, 0);
+                segG.add(iLamp);
+              }
+              if (state.routeId === "hk" && (segIdx === 0 || segIdx === 4)) {
+                var oPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.15, 8), new THREE.MeshLambertMaterial({ color: 0x3b4450 }));
+                oPost.position.set(0, 1.45, segIdx === 0 ? -1.4 : 1.4);
+                var oHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.15), new THREE.MeshLambertMaterial({ color: 0xf59e0b }));
+                oHead.position.set(0, 2.06, segIdx === 0 ? -1.4 : 1.4);
+                segG.add(oPost, oHead);
+              }
+              if (segIdx === 2) {
+                // Center station signboards (hanging overhead + trackside facing player) & compact center bench
+                var iBoardFront = makeDoubleSidedBoard(3.4, 0.92);
+                iBoardFront.position.set(0, 4.30, 0);
+                segG.add(iBoardFront);
+                var iBoardSide = makeDoubleSidedBoard(3.8, 0.88);
+                iBoardSide.position.set(0.0, 3.06, 0);
+                iBoardSide.rotation.y = Math.PI / 2;
+                segG.add(iBoardSide);
+                var iSeat = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.10, 2.2), benchMat);
+                iSeat.position.set(-0.08, 1.38, 0);
+                var iLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.10), steelFrameMat);
+                iLeg1.position.set(-0.08, 1.12, -0.85);
+                var iLeg2 = iLeg1.clone(); iLeg2.position.z = 0.85;
+                segG.add(iSeat, iLeg1, iLeg2);
+              }
+
+              // Waiting passengers on island platform walking +X toward player train's open RIGHT doors!
+              if (segIdx === 1 || segIdx === 2 || segIdx === 3) {
+                var ipGrp = new THREE.Group();
+                var ipm = new THREE.Mesh(
+                  new THREE.CylinderGeometry(0.18, 0.24, 1.15, 8),
+                  new THREE.MeshLambertMaterial({ color: pCols[(segIdx + st.s) % pCols.length] })
+                );
+                ipm.position.y = 0.58;
+                var ihd = new THREE.Mesh(
+                  new THREE.SphereGeometry(0.21, 8, 8),
+                  new THREE.MeshLambertMaterial({ color: 0xffdbac })
+                );
+                ihd.position.y = 1.35;
+                ipGrp.add(ipm, ihd);
+                var ipHomeZ = (segIdx === 2) ? 1.55 : 0.0;
+                ipGrp.position.set(0.26, 0.90, ipHomeZ);
+                segG.add(ipGrp);
+                stationPassengers.push({
+                  group: ipGrp,
+                  stationS: st.s,
+                  homeX: 0.26,
+                  homeZ: ipHomeZ,
+                  walkDir: 1,
+                  prog: 0
+                });
+              }
+
+              routeGroup.add(segG);
             });
           }
 
-          routeGroup.add(sg);
-
-          // Yellow stop line on the track
+          // Yellow stop line on the player track (-2.2)
           var slPos = sampleTrack(st.s, -2.2);
           var sl = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 0.5), stopLineMat);
           sl.position.set(slPos.pos.x, slPos.pos.y + 0.09, slPos.pos.z);
@@ -3255,7 +3405,7 @@
           camera.lookAt(lookO.pos.x, lookO.pos.y + 1.4, lookO.pos.z);
         } else if (state.camMode === "platform") {
           var st = rt.stations[state.targetStIdx] || rt.stations[0];
-          var pp = sampleTrack(st.s + 26, -6.4);
+          var pp = sampleTrack(st.s + (st.side > 0 ? 22 : 26), st.side > 0 ? 0.0 : -6.4);
           var lookP = sampleTrack(state.s, -2.2);
           camera.position.set(pp.pos.x, pp.pos.y + 2.4, pp.pos.z);
           camera.lookAt(lookP.pos.x, lookP.pos.y + 1.8, lookP.pos.z);
@@ -3536,7 +3686,7 @@
         $("limitSign").textContent = String(st.limit);
         $("nextStation").textContent = "下一站：" + st.name;
         $("nextDist").textContent = Math.round(dist) + "m";
-        $("doorStatus").textContent = "車門：" + (state.doorOpen ? "已開" : "已關");
+        $("doorStatus").textContent = "車門：" + (state.doorOpen ? (state.doorSide < 0 ? "左側已開" : "右側已開") : "已關");
         $("routeBadge").textContent = state.destText;
         $("scoreNum").textContent = String(state.score);
         $("comboNum").textContent = String(state.combo);
@@ -3699,6 +3849,9 @@
         $("doorBtn").addEventListener("click", function () {
           if (state.speedMs > 0.3) { showToast("列車未完全停定，不可開門！"); return; }
           state.doorOpen = !state.doorOpen;
+          if (state.doorOpen) {
+            state.doorSide = getActivePlatformSide();
+          }
           $("doorBtn").textContent = state.doorOpen ? "🚪 關門" : "🚪 開門";
           sfxDoor(state.doorOpen);
           if (state.doorOpen) {
@@ -3786,8 +3939,11 @@
           document.querySelectorAll("#liveryRow .chip").forEach(function (x) {
             x.classList.toggle("active", x.dataset.livery === state.livery);
           });
-          state.s = nextRoute === "jp" ? 535 : 20;
+          state.s = nextRoute === "jp" ? 535 : 2;
           state.aiS = nextRoute === "jp" ? 650 : 680;
+          state.doorOpen = false;
+          state.doorAnim = 0; state.doorAnimLeft = 0; state.doorAnimRight = 0;
+          if ($("doorBtn")) $("doorBtn").textContent = "🚪 開門";
           state.targetStIdx = 0;
           syncTargetStation();
           state.lastStopKey = "";
@@ -3816,6 +3972,7 @@
           syncBgm();
           updateCamera();
           updateHud();
+          syncCenterHudOffset();
           showToast("🗺️ 已切換至：" + rt.name + "（" + state.destText + "）", 2600);
         }
 
@@ -4110,9 +4267,11 @@
               }
             } else if (!state.sigGo && signedDelta(state.s, rt.crossingS) > 4 && signedDelta(state.s, rt.crossingS) < 35) {
               state.notch = -3;
-            } else if (distSt > 0 && distSt < 45 && state.speedMs > 4.2) {
+            } else if (distSt > 0 && distSt < 18 && state.speedMs > 1.8) {
+              state.notch = -3;
+            } else if (distSt > 0 && distSt < 48 && state.speedMs > 4.2) {
               state.notch = -2;
-            } else if (distSt >= -1.8 && distSt <= 1.8 && state.speedMs < 3.0) {
+            } else if (distSt >= -2.2 && distSt <= 2.2 && state.speedMs < 3.6) {
               state.speedMs = 0; state.notch = 0;
               state.autoWaitTimer = 2.6;
               speakStation(st.name);
@@ -4167,18 +4326,21 @@
             state.comfort = Math.min(100, state.comfort + 1.8 * dt);
           }
 
-          // Animated train doors (glow + sliding leaves) & platform passenger boarding!
+          // Platform-aware directional 3D door animation: ONLY opens the side facing the platform (station.side)!
           var doorsTarget = (state.doorOpen || state.autoWaitTimer > 0.3) ? 1.0 : 0.0;
-          state.doorAnim += (doorsTarget - state.doorAnim) * Math.min(1, dt * 6.0);
-          for (var dgi = 0; dgi < trainDoorGlows.length; dgi++) {
-            var dg = trainDoorGlows[dgi];
-            dg.mat.opacity = state.doorAnim * 0.72;
-            var openShow = state.doorAnim > 0.04;
-            dg.leafL.visible = openShow;
-            dg.leafR.visible = openShow;
-            if (openShow) {
-              dg.leafL.position.z = dg.baseZ - 0.30 - state.doorAnim * 0.42;
-              dg.leafR.position.z = dg.baseZ + 0.30 + state.doorAnim * 0.42;
+          if (doorsTarget > 0.5) {
+            state.doorSide = getActivePlatformSide();
+          }
+          var leftTarget  = (doorsTarget > 0.5 && state.doorSide < 0) ? 1.0 : 0.0; // side: -1 -> train LEFT (+X_local, DoorFold_P_*)
+          var rightTarget = (doorsTarget > 0.5 && state.doorSide > 0) ? 1.0 : 0.0; // side: +1 -> train RIGHT (-X_local, DoorFold_N_*)
+          state.doorAnimLeft  += (leftTarget  - state.doorAnimLeft)  * Math.min(1, dt * 6.0);
+          state.doorAnimRight += (rightTarget - state.doorAnimRight) * Math.min(1, dt * 6.0);
+          state.doorAnim = Math.max(state.doorAnimLeft, state.doorAnimRight);
+          for (var dgi = 0; dgi < glbDoorLeaves.length; dgi++) {
+            var dl = glbDoorLeaves[dgi];
+            if (dl && dl.node) {
+              var leafAmt = (dl.side === "left") ? state.doorAnimLeft : state.doorAnimRight;
+              dl.node.rotation.y = dl.baseRotY + dl.dir * leafAmt * 1.38;
             }
           }
           for (var spi = 0; spi < stationPassengers.length; spi++) {
@@ -4186,7 +4348,9 @@
             var nearTrain = Math.abs(signedDelta(state.s, spItem.stationS)) < 14;
             if (nearTrain && doorsTarget > 0.5) {
               spItem.prog = Math.min(1, spItem.prog + dt * 0.65);
-              spItem.group.position.x = spItem.homeX + spItem.prog * 1.45;
+              var wDir = spItem.walkDir || -1;
+              var stepDist = wDir > 0 ? 0.85 : 1.45;
+              spItem.group.position.x = spItem.homeX + wDir * spItem.prog * stepDist;
               spItem.group.position.y = 0.90 + Math.abs(Math.sin(spItem.prog * Math.PI * 5)) * 0.08;
               spItem.group.visible = (spItem.prog < 0.94);
             } else if (!nearTrain && spItem.prog > 0) {
@@ -4332,11 +4496,28 @@
         if (renderer && scene && camera) renderer.render(scene, camera);
       }
 
+      /* ================= DYNAMIC CENTER HUD OFFSET (NEVER OVERLAPPED BY TOP BARS!) ================= */
+      function syncCenterHudOffset() {
+        var topBar = document.getElementById("mainTopBar");
+        var centerHud = document.getElementById("centerHud");
+        var toastEl = document.getElementById("toast");
+        if (!topBar || !centerHud) return;
+        var rect = topBar.getBoundingClientRect();
+        if (rect && rect.height > 0) {
+          var hudTop = Math.round(rect.bottom + 8);
+          centerHud.style.top = hudTop + "px";
+          if (toastEl) toastEl.style.top = (hudTop + 72) + "px";
+        }
+      }
+
       /* ================= BOOTSTRAP ================= */
+      window.addEventListener("resize", syncCenterHudOffset);
       window.addEventListener("load", function () {
         bindUI();
         renderMissions();
         updateHud();
+        syncCenterHudOffset();
+        setTimeout(syncCenterHudOffset, 150);
         var ok = initThree();
         if (ok) {
           drawLedText(state.destText);
