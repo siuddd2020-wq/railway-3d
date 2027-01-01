@@ -2759,6 +2759,7 @@
           if (!node.isMesh) return;
           node.castShadow = true;
           node.receiveShadow = true;
+          node.frustumCulled = false;
           if (node.name === "LED_Sign_Plane" || (node.material && node.material.name === "led_screen")) {
             node.material = new THREE.MeshBasicMaterial({
               map: isAi ? (aiLedTex || makeAiLedTexture()) : (ledTex || makeLedTexture())
@@ -2828,9 +2829,11 @@
           }
         });
         wrapper.add(model);
+        wrapper.frustumCulled = false;
         wrapper.userData = refs;
         wrapper.userData.isGlb = true;
         decorateTrainExtras(wrapper, isFront, isAi, isEnoden ? 10.2 : 5.7, isEnoden ? 9.8 : 5.2);
+        wrapper.traverse(function (n) { n.frustumCulled = false; });
         return wrapper;
       }
 
@@ -2852,6 +2855,7 @@
         playerCar1 = next1;
         playerCar2 = next2;
         aiTrain = nextAi;
+        if (aiTrain) aiTrain.visible = true;
         applyLivery();
         applyTimeLighting();
         updateTrainsTransform();
@@ -4772,7 +4776,10 @@
           playerCar2.visible = (!isJp && state.cars === 2);
           placeCar(playerCar2, state.s - 12.1, -2.2, false);
         }
-        if (aiTrain) placeCar(aiTrain, state.aiS, 2.2, true);
+        if (aiTrain) {
+          aiTrain.visible = true;
+          placeCar(aiTrain, state.aiS, 2.2, true);
+        }
       }
 
       /* ================= CAMERA MODES ================= */
@@ -5172,12 +5179,15 @@
           stTxt.textContent = state.sigGo ? "前方通行" : "路口紅燈";
         }
 
-        // Oncoming radar
-        var meetD = Math.min(forwardDist(state.s, state.aiS), forwardDist(state.aiS, state.s));
+        // Oncoming radar: strictly directional (signedDelta > 0 = AHEAD approaching, never misleads when behind camera!)
+        var relAiS = signedDelta(state.s, state.aiS);
         var rp = $("radarPill");
-        if (meetD < 180) {
+        if (relAiS > 12 && relAiS < 180) {
           rp.style.display = "inline-flex";
-          $("radarText").textContent = "對頭車 " + Math.round(meetD) + "m";
+          $("radarText").textContent = "前方對頭車 " + Math.round(relAiS) + "m";
+        } else if (relAiS >= -12 && relAiS <= 12) {
+          rp.style.display = "inline-flex";
+          $("radarText").textContent = "對頭車會車中";
         } else {
           rp.style.display = "none";
         }
