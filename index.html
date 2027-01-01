@@ -37,56 +37,60 @@
     #glCanvas { z-index: 1; touch-action: none; }
     #rainCanvas { z-index: 2; pointer-events: none; }
 
-    /* Top bars */
+    /* Top bars (frosted glassmorphism so sky & distant scenery stay open!) */
     .top-wrap {
-      position: fixed; top: max(10px, env(safe-area-inset-top)); left: 10px; right: 10px;
+      position: fixed; top: max(8px, env(safe-area-inset-top)); left: 10px; right: 10px;
       z-index: 20; display: flex; justify-content: space-between; align-items: flex-start;
-      gap: 8px; flex-wrap: wrap; pointer-events: none;
+      gap: 6px; flex-wrap: wrap; pointer-events: none;
     }
     .pill-bar {
-      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
-      background: var(--panel); backdrop-filter: blur(8px);
-      border: 1px solid var(--border); border-radius: 14px; padding: 5px;
+      display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+      background: rgba(20, 28, 38, 0.55);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.18); border-radius: 13px; padding: 4px;
       pointer-events: auto; max-width: 100%;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.22);
     }
     .tab-btn {
-      border: 1px solid transparent; background: rgba(255,255,255,0.06);
-      color: var(--ink); font: inherit; font-size: 12.5px; font-weight: 700;
-      padding: 6px 10px; border-radius: 10px; cursor: pointer;
+      border: 1px solid transparent; background: rgba(255,255,255,0.08);
+      color: var(--ink); font: inherit; font-size: 12px; font-weight: 700;
+      padding: 5px 9px; border-radius: 9px; cursor: pointer;
       display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
       transition: background 0.14s, transform 0.08s;
     }
-    .tab-btn:hover { background: rgba(255,255,255,0.14); }
+    .tab-btn:hover { background: rgba(255,255,255,0.16); }
     .tab-btn:active { transform: scale(0.96); }
     .tab-btn.active {
       background: linear-gradient(180deg, #f7bf46, #dd961b);
       color: #171e29; border-color: #ffd67a;
     }
-    .tab-btn.ico-only { padding: 6px 9px; }
+    .tab-btn.ico-only { padding: 5px 8px; }
 
     /* Top center signs */
     .center-hud {
-      position: fixed; top: max(58px, calc(env(safe-area-inset-top) + 48px));
+      position: fixed; top: max(54px, calc(env(safe-area-inset-top) + 46px));
       left: 50%; transform: translateX(-50%);
-      z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 7px;
+      z-index: 15; display: flex; flex-direction: column; align-items: center; gap: 6px;
       pointer-events: none; width: calc(100% - 20px); max-width: 440px;
     }
     .signs-row {
       display: flex; align-items: center; justify-content: center;
-      flex-wrap: wrap; gap: 8px; row-gap: 6px; width: 100%;
+      flex-wrap: wrap; gap: 7px; row-gap: 5px; width: 100%;
     }
     .speed-sign {
-      width: 44px; height: 44px; border-radius: 50%; flex-shrink: 0;
-      background: #fff; color: #161c24; border: 4px solid #d62d2d;
-      display: grid; place-items: center; font-weight: 900; font-size: 17px;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.35);
+      width: 40px; height: 40px; border-radius: 50%; flex-shrink: 0;
+      background: rgba(255,255,255,0.94); color: #161c24; border: 3.5px solid #d62d2d;
+      display: grid; place-items: center; font-weight: 900; font-size: 16px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.30);
     }
     .signal-pill {
-      background: var(--panel); border: 1.5px solid var(--border);
-      border-radius: 999px; padding: 4px 11px; font-size: 12px; font-weight: 800;
-      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(20, 28, 38, 0.55);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.20);
+      border-radius: 999px; padding: 3px 10px; font-size: 11.5px; font-weight: 800;
+      display: inline-flex; align-items: center; gap: 5px;
       white-space: nowrap; flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+      box-shadow: 0 3px 10px rgba(0,0,0,0.24);
     }
     .signal-pill.stop { border-color: #ff6b6b; color: #ffd4d4; }
     .signal-pill.go { border-color: #5be3a9; color: #d5ffed; }
@@ -121,72 +125,76 @@
 
     /* Spotter quick buttons (anchored bottom-left above dash card so center crossing/Fuji stays clear!) */
     .spotter-bar {
-      position: fixed; bottom: max(118px, calc(env(safe-area-inset-bottom) + 110px));
+      position: fixed; bottom: max(112px, calc(env(safe-area-inset-bottom) + 104px));
       left: 10px;
-      z-index: 16; display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-start;
+      z-index: 16; display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-start;
       pointer-events: auto;
-      background: var(--panel); backdrop-filter: blur(8px);
-      border: 1px solid var(--border); border-radius: 12px; padding: 4px 6px;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.38);
+      background: rgba(20, 28, 38, 0.55);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 12px; padding: 4px 5px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28);
     }
     .spotter-bar.hidden { display: none; }
 
     /* Toast */
     .toast {
-      position: fixed; top: max(162px, calc(env(safe-area-inset-top) + 152px));
+      position: fixed; top: max(150px, calc(env(safe-area-inset-top) + 140px));
       left: 50%; transform: translateX(-50%);
-      z-index: 30; background: rgba(15, 23, 38, 0.92); color: #fff;
+      z-index: 30; background: rgba(18, 26, 38, 0.78); color: #fff;
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(255,255,255,0.22); border-radius: 999px;
-      padding: 6px 14px; font-size: 13px; font-weight: 800;
+      padding: 5px 13px; font-size: 12.5px; font-weight: 800;
       opacity: 0; pointer-events: none; transition: opacity 0.2s;
-      max-width: 90vw; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      max-width: 90vw; text-align: center; box-shadow: 0 6px 18px rgba(0,0,0,0.34);
     }
     .toast.show { opacity: 1; }
 
     /* Bottom HUD */
     .bottom-wrap {
-      position: fixed; bottom: max(10px, env(safe-area-inset-bottom)); left: 10px; right: 10px;
+      position: fixed; bottom: max(8px, env(safe-area-inset-bottom)); left: 10px; right: 10px;
       z-index: 20; display: flex; justify-content: space-between; align-items: flex-end;
-      gap: 10px; flex-wrap: wrap; pointer-events: none;
+      gap: 8px; flex-wrap: wrap; pointer-events: none;
     }
     .dash-card {
-      background: var(--panel); backdrop-filter: blur(8px);
-      border: 1px solid var(--border); border-radius: 16px;
-      padding: 10px 14px; display: flex; align-items: center; gap: 14px;
-      pointer-events: auto; min-width: 240px; max-width: 100%;
+      background: rgba(20, 28, 38, 0.58);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.18); border-radius: 15px;
+      padding: 8px 12px; display: flex; align-items: center; gap: 12px;
+      pointer-events: auto; min-width: 232px; max-width: 100%;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
     }
-    .speed-col { text-align: center; min-width: 66px; }
+    .speed-col { text-align: center; min-width: 62px; }
     .speed-num {
-      font-size: 32px; font-weight: 900; line-height: 1; color: var(--gold);
+      font-size: 30px; font-weight: 900; line-height: 1; color: var(--gold);
       font-variant-numeric: tabular-nums;
     }
-    .speed-unit { font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 2px; }
+    .speed-unit { font-size: 10.5px; color: var(--muted); font-weight: 700; margin-top: 2px; }
     .notch-badge {
-      margin-top: 5px; display: inline-block; font-size: 11px; font-weight: 800;
-      background: rgba(255,255,255,0.12); padding: 2px 8px; border-radius: 999px;
+      margin-top: 4px; display: inline-block; font-size: 10.5px; font-weight: 800;
+      background: rgba(255,255,255,0.12); padding: 2px 7px; border-radius: 999px;
       white-space: nowrap;
     }
     .notch-badge.power { background: rgba(31,157,108,0.35); color: #8af5c8; }
     .notch-badge.brake { background: rgba(217,70,70,0.35); color: #ffb3b3; }
-    .info-col { font-size: 12.5px; line-height: 1.48; min-width: 148px; }
+    .info-col { font-size: 12px; line-height: 1.42; min-width: 146px; }
     .info-row { display: flex; justify-content: space-between; gap: 10px; white-space: nowrap; }
-    .info-station { font-weight: 900; color: #7ae5be; font-size: 13.5px; }
+    .info-station { font-weight: 900; color: #7ae5be; font-size: 13px; }
     .info-score { color: var(--gold); font-weight: 800; }
     .info-combo { color: #6ec6ff; font-weight: 800; }
     .info-muted { color: var(--muted); font-weight: 600; }
 
     /* Right control cluster */
     .ctrl-wrap {
-      display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
+      display: flex; flex-direction: column; gap: 5px; align-items: flex-end;
       pointer-events: auto; max-width: 100%;
     }
-    .ctrl-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+    .ctrl-row { display: flex; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
     .ctrl-btn {
-      border: 1px solid rgba(255,255,255,0.18); background: var(--panel);
-      backdrop-filter: blur(8px); color: var(--ink);
-      font: inherit; font-size: 13px; font-weight: 800;
-      padding: 8px 12px; border-radius: 12px; cursor: pointer;
-      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(20, 28, 38, 0.58);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); color: var(--ink);
+      font: inherit; font-size: 12.5px; font-weight: 800;
+      padding: 7px 11px; border-radius: 11px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
       transition: transform 0.08s, background 0.14s;
     }
     .ctrl-btn:active { transform: scale(0.95); }
@@ -255,25 +263,45 @@
       .cab-console { display: none; }
     }
 
-    /* Mobile & narrow viewport compact adjustments */
+    /* Mobile & narrow viewport compact glassmorphism adjustments (maximizes open sky & coastal view!) */
     @media (max-width: 820px) {
-      .center-hud { top: max(112px, calc(env(safe-area-inset-top) + 104px)); }
-      .toast { top: max(178px, calc(env(safe-area-inset-top) + 170px)); }
+      .center-hud { top: max(98px, calc(env(safe-area-inset-top) + 92px)); }
+      .toast { top: max(160px, calc(env(safe-area-inset-top) + 154px)); }
     }
     @media (max-width: 640px) {
-      .tab-btn { font-size: 11.5px; padding: 5px 8px; }
-      .dash-card { padding: 8px 10px; gap: 10px; min-width: 0; width: 100%; justify-content: space-between; }
-      .bottom-wrap { flex-direction: column; align-items: stretch; gap: 6px; }
-      .ctrl-wrap { align-items: stretch; }
-      .ctrl-row { justify-content: stretch; }
-      .ctrl-btn { flex: 1 1 0; justify-content: center; padding: 9px 6px; font-size: 12px; }
-      .speed-num { font-size: 26px; }
-      .center-hud { top: max(118px, calc(env(safe-area-inset-top) + 110px)); }
-      .signs-row { gap: 6px; row-gap: 6px; }
-      .speed-sign { width: 38px; height: 38px; border-width: 3.5px; font-size: 15px; }
-      .signal-pill { font-size: 11.5px; padding: 4px 10px; }
-      .spotter-bar { bottom: max(188px, calc(env(safe-area-inset-bottom) + 180px)); left: 10px; right: 10px; justify-content: center; }
-      .toast { top: max(188px, calc(env(safe-area-inset-top) + 180px)); }
+      .top-wrap { top: max(6px, env(safe-area-inset-top)); left: 8px; right: 8px; gap: 4px; }
+      .pill-bar { padding: 3px; gap: 3px; border-radius: 11px; }
+      #viewBar { flex-wrap: nowrap; width: 100%; justify-content: space-between; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+      #viewBar::-webkit-scrollbar { display: none; }
+      #viewBar .tab-btn { font-size: 10.2px; padding: 4px 5px; gap: 2px; flex: 1 1 auto; justify-content: center; }
+      .tab-btn { font-size: 11px; padding: 4px 7px; border-radius: 8px; min-height: 27px; }
+      .tab-btn.ico-only { padding: 4px 7px; }
+      .bottom-wrap {
+        bottom: max(6px, env(safe-area-inset-bottom)); left: 8px; right: 8px;
+        flex-direction: column; align-items: stretch; gap: 5px;
+      }
+      .dash-card {
+        padding: 6px 10px; gap: 8px; min-width: 0; width: 100%;
+        justify-content: space-between; border-radius: 13px;
+      }
+      .speed-col { min-width: 54px; }
+      .speed-num { font-size: 24px; }
+      .speed-unit { font-size: 10px; }
+      .notch-badge { font-size: 10px; padding: 1px 6px; margin-top: 3px; }
+      .info-col { font-size: 11.5px; line-height: 1.35; flex: 1; min-width: 0; }
+      .info-station { font-size: 12.5px; }
+      .ctrl-wrap { align-items: stretch; gap: 5px; }
+      .ctrl-row { justify-content: stretch; gap: 5px; }
+      .ctrl-btn {
+        flex: 1 1 0; justify-content: center;
+        min-height: 36px; padding: 7px 4px; font-size: 11.5px; border-radius: 10px;
+      }
+      .center-hud { top: max(84px, calc(env(safe-area-inset-top) + 78px)); gap: 5px; }
+      .signs-row { gap: 6px; row-gap: 5px; }
+      .speed-sign { width: 34px; height: 34px; border-width: 3px; font-size: 14px; }
+      .signal-pill { font-size: 11px; padding: 3px 9px; }
+      .spotter-bar { bottom: max(168px, calc(env(safe-area-inset-bottom) + 162px)); left: 8px; right: 8px; justify-content: center; }
+      .toast { top: max(136px, calc(env(safe-area-inset-top) + 130px)); font-size: 12px; }
       .cab-pillar-l, .cab-pillar-r { width: 10px; }
     }
 
@@ -738,8 +766,8 @@
           bridgeS: 580,
           overpassS: 295,
           waterY: -1.8,
-          skyDay: 0xd4e4f0, skyDusk: 0xe68f60, skyNight: 0x091324,
-          groundColor: 0x4f6146, snowGround: 0xd4dfe8
+          skyDay: 0xdde5ea, skyDusk: 0xe29568, skyNight: 0x0b1526,
+          groundColor: 0x525d4c, snowGround: 0xd4dfe8
         }
       };
 
@@ -787,10 +815,10 @@
         sigPhase: "train_go",
         sigTimer: 0,
         sigGo: true,
-        // Chase orbit (human/railfan eye-level documentary framing, avoids tabletop diorama look!)
+        // Chase orbit (low-angle railfan eye-level documentary framing with slight heroic upward tilt!)
         orbitYaw: 0.44,
-        orbitPitch: 0.05,
-        orbitDist: 16.2,
+        orbitPitch: 0.02,
+        orbitDist: 16.0,
         // Photo mode
         photoMode: false,
         focalMm: 35,
@@ -1049,7 +1077,7 @@
       var skyDome = null, skyDomeMat = null, cloudGroup = null, pmremGen = null, envRT = null;
       var routeGroup = null;
       var groundMat = null, groundTex = null, sandTex = null, shadowBlobTex = null;
-      var waterMat = null, waterBumpTex = null, shoreFoamMesh = null;
+      var waterMat = null, jpOceanMat = null, waterBumpTex = null, shoreFoamMesh = null, wetSandTex = null;
       var fumiArms = [], fumiLamps = [];
       var stationPassengers = [], coastalCars = [], seagulls = [], glbDoorLeaves = [], trainCabinLightMats = [];
       var landmarkAnchors = { fuji: null, torii: null, enoshima: null };
@@ -1292,7 +1320,13 @@
                         state.season === "autumn" ? 0xc26125 :
                         state.season === "winter" ? 0xd5e2ec : 0x3e5c3a;
         for (var i = 0; i < treeLeavesMats.length; i++) {
-          if (treeLeavesMats[i]) treeLeavesMats[i].color.setHex(leafColor);
+          var tlm = treeLeavesMats[i];
+          if (!tlm) continue;
+          if (state.season === "summer" && tlm.userData && tlm.userData.summerHex) {
+            tlm.color.setHex(tlm.userData.summerHex);
+          } else {
+            tlm.color.setHex(leafColor);
+          }
         }
 
         applyTimeLighting();
@@ -1323,19 +1357,124 @@
         var c = document.createElement("canvas");
         c.width = 256; c.height = 256;
         var g = c.getContext("2d");
-        g.fillStyle = "#c9b68e";
+        // Natural Shonan deep beige-grey coastal sand (#8d8678) transitioning smoothly into darker damp swash edge
+        var grad = g.createLinearGradient(0, 0, 0, 256);
+        grad.addColorStop(0.0, "#979082");
+        grad.addColorStop(0.58, "#8d8678");
+        grad.addColorStop(0.84, "#797366");
+        grad.addColorStop(1.0, "#666156");
+        g.fillStyle = grad;
         g.fillRect(0, 0, 256, 256);
-        for (var i = 0; i < 3600; i++) {
+        for (var i = 0; i < 4200; i++) {
           var x = (i * 59) % 256, y = (i * 113 + Math.floor(i / 256) * 19) % 256;
-          g.fillStyle = (i % 2 === 0) ? "rgba(235,222,190,0.26)" : "rgba(148,128,92,0.28)";
+          g.fillStyle = (i % 2 === 0) ? "rgba(182,175,160,0.20)" : "rgba(74,69,60,0.24)";
           g.fillRect(x, y, 2, 2);
         }
         var tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
-        tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(90, 2);
+        tex.wrapT = THREE.ClampToEdgeWrapping;
+        tex.repeat.set(70, 1);
         tex.encoding = THREE.sRGBEncoding;
         return tex;
+      }
+
+      function makeJpOceanShaderMaterial() {
+        var fogUniforms = THREE.UniformsLib && THREE.UniformsLib.fog ? THREE.UniformsUtils.clone(THREE.UniformsLib.fog) : {};
+        var uniforms = THREE.UniformsUtils.merge([
+          fogUniforms,
+          {
+            uTime:         { value: 0.0 },
+            uDeepColor:    { value: new THREE.Color(0x4b6875) },
+            uMidColor:     { value: new THREE.Color(0x5f7f8c) },
+            uShallowColor: { value: new THREE.Color(0x6e8c95) },
+            uSkyColor:     { value: new THREE.Color(0xdde5ea) },
+            uSunColor:     { value: new THREE.Color(0xfff5e4) },
+            uSunDir:       { value: new THREE.Vector3(0.42, 0.44, 0.79).normalize() },
+            uFoamColor:    { value: new THREE.Color(0xf2f6f8) },
+            uWetSandColor: { value: new THREE.Color(0x6f695e) },
+            uShoreZ:       { value: 202.0 }
+          }
+        ]);
+        var vert = [
+          "varying vec3 vWorldPos;",
+          "#include <fog_pars_vertex>",
+          "void main() {",
+          "  vec4 wp = modelMatrix * vec4(position, 1.0);",
+          "  vWorldPos = wp.xyz;",
+          "  vec4 mvPosition = viewMatrix * wp;",
+          "  gl_Position = projectionMatrix * mvPosition;",
+          "  #include <fog_vertex>",
+          "}"
+        ].join("\n");
+        var frag = [
+          "uniform float uTime;",
+          "uniform vec3 uDeepColor;",
+          "uniform vec3 uMidColor;",
+          "uniform vec3 uShallowColor;",
+          "uniform vec3 uSkyColor;",
+          "uniform vec3 uSunColor;",
+          "uniform vec3 uSunDir;",
+          "uniform vec3 uFoamColor;",
+          "uniform vec3 uWetSandColor;",
+          "uniform float uShoreZ;",
+          "varying vec3 vWorldPos;",
+          "#include <fog_pars_fragment>",
+          "void main() {",
+          "  vec2 p = vWorldPos.xz;",
+          "  float t = uTime;",
+          "  // Layered Shonan coastal swell + cross-ripples with analytic derivatives",
+          "  float ph1 = p.y * 0.28 + p.x * 0.045 + t * 1.15;",
+          "  float ph2 = p.y * 0.54 - p.x * 0.14  + t * 1.55;",
+          "  float ph3 = p.x * 0.36 + p.y * 0.19  - t * 0.92;",
+          "  float ph4 = p.y * 1.15 + p.x * 0.42  + t * 2.10;",
+          "  float dhdx = cos(ph1)*0.008 + cos(ph2)*(-0.022) + cos(ph3)*0.032 + cos(ph4)*0.014;",
+          "  float dhdz = cos(ph1)*0.055 + cos(ph2)*0.068   + cos(ph3)*0.016 + cos(ph4)*0.032;",
+          "  // Distance attenuation prevents far-horizon pixel aliasing",
+          "  float camDist = length(cameraPosition - vWorldPos);",
+          "  float atten = clamp(1.0 - camDist / 720.0, 0.20, 1.0);",
+          "  vec3 N = normalize(vec3(-dhdx * atten * 2.2, 1.0, -dhdz * atten * 2.2));",
+          "  vec3 V = normalize(cameraPosition - vWorldPos);",
+          "  float ndotv = max(dot(N, V), 0.0);",
+          "  float fresnel = pow(1.0 - ndotv, 3.4);",
+          "  // Organic shoreline contour so surf edge curves naturally along Shichirigahama",
+          "  float shoreCurve = sin(p.x * 0.024) * 2.1 + sin(p.x * 0.071 + 1.4) * 0.85;",
+          "  float distShore = p.y - (uShoreZ + shoreCurve);",
+          "  float shallowMix = smoothstep(0.0, 38.0, distShore);",
+          "  float deepMix = smoothstep(28.0, 260.0, distShore);",
+          "  vec3 baseWater = mix(uShallowColor, uMidColor, shallowMix);",
+          "  baseWater = mix(baseWater, uDeepColor, deepMix);",
+          "  // Subtle swell trough/crest tonal shading",
+          "  float swellShade = sin(ph1) * 0.045 + sin(ph2) * 0.03;",
+          "  baseWater *= (1.0 + swellShade * atten);",
+          "  // Soft overcast coastal sky Fresnel reflection + diffused sun sheen",
+          "  vec3 col = mix(baseWater, uSkyColor, clamp(fresnel * 0.62 + 0.08, 0.0, 0.72));",
+          "  vec3 R = reflect(-V, N);",
+          "  float spec = pow(max(dot(R, uSunDir), 0.0), 38.0) * 0.28 * atten;",
+          "  col += uSunColor * spec;",
+          "  // Dynamic multi-band white surf foam rolling gently shoreward",
+          "  float foamZone = smoothstep(30.0, 1.5, distShore) * smoothstep(-1.2, 0.4, distShore);",
+          "  float waveCycle = distShore * 0.145 + t * 0.26 + sin(p.x * 0.055 + t * 0.35) * 0.22;",
+          "  float band1 = smoothstep(0.74, 0.92, sin(waveCycle * 6.28318)) * smoothstep(28.0, 3.0, distShore);",
+          "  float band2 = smoothstep(0.78, 0.95, sin((waveCycle + 0.42) * 6.28318 + sin(p.x * 0.13) * 0.5)) * smoothstep(20.0, 2.0, distShore);",
+          "  float swashPulse = sin(t * 1.15 + p.x * 0.03) * 0.8;",
+          "  float shoreEdgeFoam = smoothstep(3.2 + swashPulse, 0.15, distShore) * smoothstep(-0.9, 0.25, distShore);",
+          "  float laceNoise = 0.68 + 0.32 * sin(p.x * 0.55 + p.y * 0.45) * cos(p.x * 0.29 - t * 0.8);",
+          "  float foam = clamp((band1 * 0.62 + band2 * 0.46 + shoreEdgeFoam * 0.88) * laceNoise * foamZone, 0.0, 0.92);",
+          "  col = mix(col, uFoamColor, foam);",
+          "  // Soft blend right into damp sand at distShore < 0.8 so edge is silky organic",
+          "  float sandBlend = smoothstep(0.9, -0.8, distShore);",
+          "  col = mix(col, uWetSandColor, sandBlend * 0.88);",
+          "  gl_FragColor = vec4(col, 1.0);",
+          "  #include <fog_fragment>",
+          "}"
+        ].join("\n");
+        return new THREE.ShaderMaterial({
+          uniforms: uniforms,
+          vertexShader: vert,
+          fragmentShader: frag,
+          fog: true,
+          transparent: false
+        });
       }
 
       function makeContactShadowBlob() {
@@ -1372,7 +1511,7 @@
         return tex;
       }
 
-      function makeSkyTexture(mode, isRain) {
+      function makeSkyTexture(mode, isRain, routeId) {
         var c = document.createElement("canvas");
         c.width = 512; c.height = 256;
         var g = c.getContext("2d");
@@ -1394,6 +1533,14 @@
           grad.addColorStop(0.46, "#7b8f9f");
           grad.addColorStop(0.56, "#9aa9b5");
           grad.addColorStop(1.0, "#5e6a73");
+        } else if (routeId === "jp") {
+          // Kamakura overcast soft-light photography gradient: muted coastal grey-blue #b8ccd8 -> soft misty white-grey horizon #dde5ea
+          grad.addColorStop(0.0, "#b8ccd8");
+          grad.addColorStop(0.28, "#c7d6df");
+          grad.addColorStop(0.46, "#d7e0e6");
+          grad.addColorStop(0.53, "#dde5ea");
+          grad.addColorStop(0.64, "#cfd9df");
+          grad.addColorStop(1.0, "#8c9da6");
         } else {
           // Clear slate-blue zenith melting seamlessly into soft pale white-blue horizon (#d6e5f0) matching Fog!
           grad.addColorStop(0.0, "#487eb0");
@@ -1413,13 +1560,13 @@
             g.fillRect(sx, sy, (si % 3 === 0) ? 2 : 1, (si % 3 === 0) ? 2 : 1);
           }
         } else {
-          var cCol = mode === "dusk" ? "rgba(255,208,170,0.18)" : "rgba(255,255,255,0.20)";
+          var cCol = mode === "dusk" ? "rgba(255,208,170,0.18)" : (routeId === "jp" ? "rgba(246,250,252,0.22)" : "rgba(255,255,255,0.20)");
           g.fillStyle = cCol;
           for (var ci = 0; ci < 24; ci++) {
             var cx = (ci * 79) % 512;
             var cy = 38 + (ci * 23) % 72;
             g.beginPath();
-            g.ellipse(cx, cy, 38 + (ci % 4) * 14, 7 + (ci % 3) * 4, 0, 0, Math.PI * 2);
+            g.ellipse(cx, cy, 42 + (ci % 4) * 16, 7 + (ci % 3) * 4, 0, 0, Math.PI * 2);
             g.fill();
           }
         }
@@ -1431,10 +1578,10 @@
       var lastSkyKey = "";
       function updateSkyAndEnv() {
         if (!scene || !renderer) return;
-        var skyKey = state.timeMode + "_" + (state.rain ? "1" : "0");
+        var skyKey = state.routeId + "_" + state.timeMode + "_" + (state.rain ? "1" : "0");
         if (skyKey === lastSkyKey && skyDome) return;
         lastSkyKey = skyKey;
-        var sTex = makeSkyTexture(state.timeMode, state.rain);
+        var sTex = makeSkyTexture(state.timeMode, state.rain, state.routeId);
         if (!skyDome) {
           skyDomeMat = new THREE.MeshBasicMaterial({ map: sTex, side: THREE.BackSide, fog: false, depthWrite: false });
           skyDome = new THREE.Mesh(new THREE.SphereGeometry(1200, 24, 16), skyDomeMat);
@@ -1489,7 +1636,7 @@
         if (!renderer || !sunLight) return;
         renderer.shadowMap.enabled = !!state.highQuality;
         sunLight.castShadow = !!state.highQuality;
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.75 : 1.25));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.5 : 1.15));
         document.querySelectorAll("#qualityRow .chip").forEach(function (x) {
           x.classList.toggle("active", (x.dataset.hq === "1") === !!state.highQuality);
         });
@@ -1581,25 +1728,28 @@
                      state.timeMode === "night" ? rt.skyNight : rt.skyDay;
         if (state.rain && state.timeMode === "day") skyHex = 0x5c7288;
         scene.background = new THREE.Color(skyHex);
-        // Fog color matches Sky Dome horizon seamlessly so distant buildings & mountains melt naturally into haze!
-        if (state.timeMode === "day" && !state.rain) {
+        var isJpDay = (state.routeId === "jp" && state.timeMode === "day" && !state.rain);
+        // Fog color matches Sky Dome horizon seamlessly so distant buildings, Enoshima & Mt. Fuji melt naturally into haze!
+        if (isJpDay) {
+          scene.fog = new THREE.FogExp2(0xdde5ea, 0.0014);
+        } else if (state.timeMode === "day" && !state.rain) {
           scene.fog = new THREE.Fog(0xd6e5f0, 210, 960);
         } else {
-          scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0036 : (state.timeMode === "night" ? 0.0028 : 0.0014));
+          scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0036 : (state.timeMode === "night" ? 0.0028 : 0.0015));
         }
         updateSkyAndEnv();
 
         if (renderer) {
-          renderer.toneMappingExposure = state.timeMode === "night" ? 0.90 : (state.timeMode === "dusk" ? 0.90 : 0.92);
+          renderer.toneMappingExposure = state.timeMode === "night" ? 0.90 : (state.timeMode === "dusk" ? 0.90 : (isJpDay ? 0.93 : 0.92));
         }
         if (hemiLight) {
-          hemiLight.color.setHex(state.timeMode === "night" ? 0x354f75 : (state.timeMode === "dusk" ? 0xf2b98a : 0xdcebf7));
-          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x101824 : (state.timeMode === "dusk" ? 0x3d333b : 0x454a42));
-          hemiLight.intensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.42 : 0.46);
+          hemiLight.color.setHex(state.timeMode === "night" ? 0x354f75 : (state.timeMode === "dusk" ? 0xf2b98a : (isJpDay ? 0xdde6ec : 0xdcebf7)));
+          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x101824 : (state.timeMode === "dusk" ? 0x3d333b : (isJpDay ? 0x525650 : 0x454a42)));
+          hemiLight.intensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.42 : (isJpDay ? 0.56 : 0.46));
         }
         if (sunLight) {
-          sunLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 1.38 : 1.52);
-          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff984f : (state.timeMode === "night" ? 0x86b2f0 : 0xfff3de));
+          sunLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 1.38 : (isJpDay ? 1.28 : 1.52));
+          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff984f : (state.timeMode === "night" ? 0x86b2f0 : (isJpDay ? 0xfff6ea : 0xfff3de)));
           sunLight.position.set(
             state.timeMode === "dusk" ? -160 : 120,
             state.timeMode === "dusk" ? 54 : (state.timeMode === "night" ? 85 : 105),
@@ -1607,16 +1757,52 @@
           );
         }
         if (fillLight) {
-          fillLight.intensity = state.timeMode === "night" ? 0.14 : (state.timeMode === "dusk" ? 0.22 : 0.18);
-          fillLight.color.setHex(state.timeMode === "dusk" ? 0x6f87b5 : (state.timeMode === "night" ? 0x223859 : 0xbfd8f0));
+          fillLight.intensity = state.timeMode === "night" ? 0.14 : (state.timeMode === "dusk" ? 0.22 : (isJpDay ? 0.24 : 0.18));
+          fillLight.color.setHex(state.timeMode === "dusk" ? 0x6f87b5 : (state.timeMode === "night" ? 0x223859 : (isJpDay ? 0xc8d8e4 : 0xbfd8f0)));
           fillLight.position.set(-110, 75, -95);
         }
         if (waterMat) {
           waterMat.color.setHex(
             state.timeMode === "night" ? 0x071524 :
-            (state.timeMode === "dusk" ? 0x16384f : (state.routeId === "jp" ? 0x0b3954 : 0x133c4a))
+            (state.timeMode === "dusk" ? 0x16384f : (state.routeId === "jp" ? 0x5f7f8c : 0x133c4a))
           );
           waterMat.roughness = state.timeMode === "dusk" ? 0.18 : 0.24;
+        }
+        if (jpOceanMat && jpOceanMat.uniforms) {
+          var u = jpOceanMat.uniforms;
+          if (state.timeMode === "night") {
+            u.uDeepColor.value.setHex(0x091624);
+            u.uMidColor.value.setHex(0x112438);
+            u.uShallowColor.value.setHex(0x193145);
+            u.uSkyColor.value.setHex(0x182b45);
+            u.uSunColor.value.setHex(0x88a8d8);
+            u.uFoamColor.value.setHex(0x7c92a6);
+            u.uWetSandColor.value.setHex(0x202429);
+          } else if (state.timeMode === "dusk") {
+            u.uDeepColor.value.setHex(0x243b4d);
+            u.uMidColor.value.setHex(0x3a5669);
+            u.uShallowColor.value.setHex(0x4d6673);
+            u.uSkyColor.value.setHex(0xe29568);
+            u.uSunColor.value.setHex(0xffb06b);
+            u.uFoamColor.value.setHex(0xf2d9c9);
+            u.uWetSandColor.value.setHex(0x524844);
+          } else if (state.rain) {
+            u.uDeepColor.value.setHex(0x3c4f59);
+            u.uMidColor.value.setHex(0x4f646e);
+            u.uShallowColor.value.setHex(0x5e727a);
+            u.uSkyColor.value.setHex(0x8899a6);
+            u.uSunColor.value.setHex(0xc8d4de);
+            u.uFoamColor.value.setHex(0xdbe3e8);
+            u.uWetSandColor.value.setHex(0x524e47);
+          } else {
+            u.uDeepColor.value.setHex(0x4b6875);
+            u.uMidColor.value.setHex(0x5f7f8c);
+            u.uShallowColor.value.setHex(0x6e8c95);
+            u.uSkyColor.value.setHex(0xdde5ea);
+            u.uSunColor.value.setHex(0xfff6e8);
+            u.uFoamColor.value.setHex(0xf2f6f8);
+            u.uWetSandColor.value.setHex(0x6f695e);
+          }
         }
         var isDark = (state.timeMode === "night" || state.timeMode === "dusk");
         for (var i = 0; i < stationLampMats.length; i++) {
@@ -1805,22 +1991,31 @@
 
       /* ================= CLONE & WIRE GLB TRAIN MODEL ================= */
       function decorateTrainExtras(root, isFront, isAi, noseZ, carLenHalf) {
-        // Soft grounded contact shadow + tighter dark core shadow directly beneath train chassis & bogies!
+        // Strengthened multi-layer grounded contact shadow (soft chassis skirt AO + dense core + bogie wheel-contact pads!)
         if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
         var shMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(3.65, carLenHalf * 2.26),
-          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.88, depthWrite: false })
+          new THREE.PlaneGeometry(3.85, carLenHalf * 2.30),
+          new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.92, depthWrite: false })
         );
         shMesh.rotation.x = -Math.PI / 2;
-        shMesh.position.y = 0.03;
+        shMesh.position.y = 0.026;
         root.add(shMesh);
         var shCore = new THREE.Mesh(
-          new THREE.PlaneGeometry(2.35, carLenHalf * 1.96),
-          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42, depthWrite: false })
+          new THREE.PlaneGeometry(2.48, carLenHalf * 2.02),
+          new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.54, depthWrite: false })
         );
         shCore.rotation.x = -Math.PI / 2;
-        shCore.position.y = 0.035;
+        shCore.position.y = 0.032;
         root.add(shCore);
+        // Dedicated bogie contact shadow pools welding wheels firmly to steel rails & ballast
+        var bogieZs = carLenHalf > 7 ? [-7.65, 0.0, 7.65] : [-3.35, 3.35];
+        var bogieShMat = new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.72, depthWrite: false });
+        bogieZs.forEach(function (bz) {
+          var bSh = new THREE.Mesh(new THREE.PlaneGeometry(2.42, 3.25), bogieShMat);
+          bSh.rotation.x = -Math.PI / 2;
+          bSh.position.set(0, 0.038, bz);
+          root.add(bSh);
+        });
 
         if (isFront && !isAi) {
           var beamMat = new THREE.MeshBasicMaterial({
@@ -2080,6 +2275,7 @@
           transparent: false
         });
         shoreFoamMesh = null;
+        jpOceanMat = null;
 
         if (state.routeId === "hk") {
           var ground = new THREE.Mesh(new THREE.PlaneGeometry(1400, 1400), groundMat);
@@ -2116,8 +2312,9 @@
           land.receiveShadow = true;
           routeGroup.add(land);
 
-          // Lush rolling Kamakura hills backdrop north of the village (matching target_look.jpg!)
-          var hillMat = new THREE.MeshLambertMaterial({ color: 0x456b44 });
+          // Lush rolling Kamakura hills backdrop north of the village (deep muted coastal mountain forest green!)
+          var hillMat = new THREE.MeshLambertMaterial({ color: 0x354d36 });
+          hillMat.userData = { summerHex: 0x354d36 };
           treeLeavesMats.push(hillMat);
           [
             { x: -240, z: -260, r: 160, h: 68 },
@@ -2143,86 +2340,168 @@
           route134.receiveShadow = true;
           routeGroup.add(route134);
 
-          // Sandy Shonan beach strip right along the coastal tracks (z = 186..206)
+          // Shonan deep beige-grey beach (#8d8678) + damp sky-reflective shoreline swash strip!
           var sand = new THREE.Mesh(
-            new THREE.PlaneGeometry(1600, 22),
-            new THREE.MeshStandardMaterial({ color: 0xd0be96, map: sandTex, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.16 })
+            new THREE.PlaneGeometry(1600, 18),
+            new THREE.MeshStandardMaterial({ color: 0xffffff, map: sandTex, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
           );
           sand.rotation.x = -Math.PI / 2;
-          sand.position.set(0, -0.32, 195);
+          sand.position.set(0, -0.32, 194.5);
           sand.receiveShadow = true;
           routeGroup.add(sand);
 
-          // Low weathered stone seawall between coastal road/tracks and sandy beach (top y = 0.45m, never blocks ocean/Fuji!)
+          var wetSand = new THREE.Mesh(
+            new THREE.PlaneGeometry(1600, 6.2),
+            new THREE.MeshStandardMaterial({
+              color: 0x767064,
+              roughness: 0.26,
+              metalness: 0.08,
+              envMapIntensity: 0.65
+            })
+          );
+          wetSand.rotation.x = -Math.PI / 2;
+          wetSand.position.set(0, -0.312, 202.2);
+          wetSand.receiveShadow = true;
+          routeGroup.add(wetSand);
+
+          // Sloped stone masonry seawall (jp_seawall.jpg + bumpMap) with overhanging concrete coping cap (max top y = 0.52m, NEVER blocks ocean or Fuji!)
           var swTex = cloneTiledTex(sceneTex.jpSeawall, 220, 1, true);
           var seawallMat = swTex
-            ? new THREE.MeshStandardMaterial({ color: 0xc8c3ba, map: swTex, bumpMap: swTex, bumpScale: 0.045, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.18 })
-            : new THREE.MeshLambertMaterial({ color: 0x8b867d });
-          var seawall = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.80, 1.35), seawallMat);
-          seawall.position.set(0, 0.05, 185.5);
+            ? new THREE.MeshStandardMaterial({ color: 0xb5afa5, map: swTex, bumpMap: swTex, bumpScale: 0.068, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 })
+            : new THREE.MeshLambertMaterial({ color: 0x7e7970 });
+          var swShape = new THREE.Shape();
+          // Cross-section in (z_rel, y): landward vertical face z=-0.65, oceanward sloped batter z=+1.35 -> +0.55
+          swShape.moveTo(-0.65, -0.35);
+          swShape.lineTo(1.35, -0.35);
+          swShape.lineTo(0.55, 0.42);
+          swShape.lineTo(-0.65, 0.42);
+          swShape.closePath();
+          var swGeo = new THREE.ExtrudeGeometry(swShape, { depth: 1600, bevelEnabled: false, steps: 1 });
+          // Rotate so extrude depth runs along world X (-800..+800) and cross-section runs in (Z, Y)
+          swGeo.rotateY(Math.PI / 2);
+          swGeo.translate(-800, 0, 185.4);
+          // Re-project clean world-space UVs along X and Y/slope so jp_seawall.jpg wraps seamlessly with MirroredRepeatWrapping
+          var swPos = swGeo.attributes.position;
+          var swUv = swGeo.attributes.uv;
+          for (var swi = 0; swi < swPos.count; swi++) {
+            var swx = swPos.getX(swi);
+            var swy = swPos.getY(swi);
+            var swz = swPos.getZ(swi);
+            swUv.setXY(swi, (swx + 800) / 1600, (swy + 0.35 + (swz - 184.75) * 0.25) / 1.15);
+          }
+          swUv.needsUpdate = true;
+          var seawall = new THREE.Mesh(swGeo, seawallMat);
+          seawall.receiveShadow = true;
+          seawall.castShadow = true;
           routeGroup.add(seawall);
 
-          // Sparkling blue Sagami Bay ocean south of the beach (z = 204..1004)
-          var ocean = new THREE.Mesh(new THREE.PlaneGeometry(1600, 800), waterMat);
+          // Weathered concrete coping cap along top of seawall (y = 0.42..0.52m, overhanging 6cm)
+          var copingMat = new THREE.MeshStandardMaterial({ color: 0x9b9890, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.16 });
+          var copingCap = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.11, 1.32), copingMat);
+          copingCap.position.set(0, 0.465, 185.36);
+          copingCap.receiveShadow = true;
+          copingCap.castShadow = true;
+          routeGroup.add(copingCap);
+
+          // Low white Japanese steel coastal guardrail along north side of Route 134 (top y = 0.36m, clear of ocean view!)
+          var jpGuardMat = new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.56, metalness: 0.28, envMapIntensity: 0.32 });
+          var r134Beam = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.22, 0.07), jpGuardMat);
+          r134Beam.position.set(0, 0.22, 175.15);
+          routeGroup.add(r134Beam);
+          if (typeof THREE.InstancedMesh === "function") {
+            var gPostN = 200;
+            var gPostInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.045, 0.045, 0.68, 6), jpGuardMat, gPostN);
+            var gDum = new THREE.Object3D();
+            for (var gpi = 0; gpi < gPostN; gpi++) {
+              gDum.position.set(-780 + gpi * 7.8, 0.02, 175.15);
+              gDum.updateMatrix();
+              gPostInst.setMatrixAt(gpi, gDum.matrix);
+            }
+            gPostInst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(gPostInst);
+          }
+
+          // Upgraded Shonan Sagami Bay ocean with dynamic GLSL waves, Fresnel reflections, multi-band white surf foam & FogExp2 horizon fade!
+          jpOceanMat = makeJpOceanShaderMaterial();
+          var ocean = new THREE.Mesh(new THREE.PlaneGeometry(2000, 920), jpOceanMat);
           ocean.rotation.x = -Math.PI / 2;
-          ocean.position.set(0, -0.30, 604);
+          ocean.position.set(0, -0.295, 660);
           routeGroup.add(ocean);
 
-          // Foam shoreline ribbon (animated softly in main loop)
-          shoreFoamMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(1600, 4.8),
-            new THREE.MeshBasicMaterial({ color: 0xf4fbff, transparent: true, opacity: 0.72 })
-          );
-          shoreFoamMesh.rotation.x = -Math.PI / 2;
-          shoreFoamMesh.position.set(0, -0.27, 205);
-          routeGroup.add(shoreFoamMesh);
-
-          // Snow-capped Mt. Fuji positioned across Sagami Bay horizon, visible from Shichirigahama beach camera!
-          var fujiBase = new THREE.Vector3(24, 0, 720);
+          // Snow-capped Mt. Fuji sculpted with authentic gentle volcanic concave flanks, muted misty blue-grey palette melting into FogExp2!
+          var fujiBase = new THREE.Vector3(-42, 0, 680);
+          var fujiPts = [];
+          for (var fi = 0; fi <= 16; fi++) {
+            var ft = fi / 16;
+            // Concave Mt. Fuji profile: wide foothills sweeping up to flat volcanic summit crater
+            var fr = 248 * Math.pow(1.0 - ft, 1.55) + 16 * ft;
+            var fy = ft * 144;
+            fujiPts.push(new THREE.Vector2(fr, fy));
+          }
+          var fujiGeo = new THREE.LatheGeometry(fujiPts, 36);
           var fuji = new THREE.Mesh(
-            new THREE.ConeGeometry(210, 152, 32),
-            new THREE.MeshLambertMaterial({ color: 0x345373 })
+            fujiGeo,
+            new THREE.MeshLambertMaterial({ color: 0x6f8599 })
           );
-          fuji.position.set(fujiBase.x, 73, fujiBase.z);
+          fuji.position.set(fujiBase.x, -1.5, fujiBase.z);
           routeGroup.add(fuji);
-          // Slightly larger radius than fuji cone at cap base so white snow cap is ALWAYS clearly visible!
-          var cap = new THREE.Mesh(
-            new THREE.ConeGeometry(78, 56, 32),
-            new THREE.MeshLambertMaterial({ color: 0xf6faff })
-          );
-          cap.position.set(fujiBase.x, 122, fujiBase.z);
-          routeGroup.add(cap);
-          // Distant horizon headland strip grounding Mt. Fuji naturally across the bay
-          var farShore = new THREE.Mesh(
-            new THREE.BoxGeometry(1600, 12, 140),
-            new THREE.MeshLambertMaterial({ color: 0x5c788a })
-          );
-          farShore.position.set(0, 4, 800);
-          routeGroup.add(farShore);
-          landmarkAnchors.fuji = new THREE.Vector3(fujiBase.x, 126, fujiBase.z);
 
-          // Enoshima Island silhouette & Sea Candle lighthouse tower west of Mt. Fuji in Sagami Bay!
+          // Soft white snow-cap mantle matching the upper 36% of Mt. Fuji with slightly proud radius so zero Z-fighting!
+          var capPts = [];
+          for (var ci2 = 0; ci2 <= 10; ci2++) {
+            var ct = 0.62 + (ci2 / 10) * 0.38;
+            var cr = (248 * Math.pow(1.0 - ct, 1.55) + 16 * ct) + 1.4;
+            var cy2 = ct * 144 + 0.6;
+            capPts.push(new THREE.Vector2(cr, cy2));
+          }
+          capPts.push(new THREE.Vector2(0.0, 144.8));
+          var cap = new THREE.Mesh(
+            new THREE.LatheGeometry(capPts, 36),
+            new THREE.MeshLambertMaterial({ color: 0xf1f5f8 })
+          );
+          cap.position.set(fujiBase.x, -1.5, fujiBase.z);
+          routeGroup.add(cap);
+
+          // Soft distant Izu / Tanzawa coastal ridge grounding Mt. Fuji naturally along the hazy horizon
+          var farShore = new THREE.Mesh(
+            new THREE.BoxGeometry(1800, 10, 95),
+            new THREE.MeshLambertMaterial({ color: 0x899ca8 })
+          );
+          farShore.position.set(-40, 2.5, 760);
+          routeGroup.add(farShore);
+          landmarkAnchors.fuji = new THREE.Vector3(fujiBase.x, 128, fujiBase.z);
+
+          // Enoshima Island multi-mound coastal silhouette & Sea Candle lighthouse tower west-southwest in Sagami Bay!
           var enoG = new THREE.Group();
-          var enoHill = new THREE.Mesh(
-            new THREE.ConeGeometry(54, 24, 16),
-            new THREE.MeshLambertMaterial({ color: 0x456958 })
-          );
-          enoHill.scale.set(1.5, 1.0, 0.75);
-          enoHill.position.y = 10;
+          var enoMat = new THREE.MeshLambertMaterial({ color: 0x657b7c });
+          var enoMain = new THREE.Mesh(new THREE.ConeGeometry(62, 27, 18), enoMat);
+          enoMain.scale.set(1.65, 1.0, 0.72);
+          enoMain.position.set(0, 11.5, 0);
+          var enoEast = new THREE.Mesh(new THREE.ConeGeometry(42, 19, 14), enoMat);
+          enoEast.scale.set(1.4, 1.0, 0.8);
+          enoEast.position.set(52, 8.0, 8);
+          var enoWest = new THREE.Mesh(new THREE.ConeGeometry(36, 16, 14), enoMat);
+          enoWest.scale.set(1.3, 1.0, 0.75);
+          enoWest.position.set(-54, 6.8, -6);
           var seaCandle = new THREE.Mesh(
-            new THREE.CylinderGeometry(1.1, 2.2, 22, 8),
-            new THREE.MeshLambertMaterial({ color: 0xeaf0f5 })
+            new THREE.CylinderGeometry(0.95, 1.9, 24, 8),
+            new THREE.MeshLambertMaterial({ color: 0xdce4ea })
           );
-          seaCandle.position.set(4, 29, 0);
+          seaCandle.position.set(6, 33, 0);
+          var candleDeck = new THREE.Mesh(
+            new THREE.CylinderGeometry(3.2, 2.6, 2.8, 10),
+            new THREE.MeshLambertMaterial({ color: 0xcbd5dc })
+          );
+          candleDeck.position.set(6, 43.5, 0);
           var candleLamp = new THREE.Mesh(
-            new THREE.SphereGeometry(2.0, 8, 8),
-            new THREE.MeshBasicMaterial({ color: 0xfff0b0 })
+            new THREE.SphereGeometry(1.4, 8, 8),
+            new THREE.MeshBasicMaterial({ color: 0xf7f2de })
           );
-          candleLamp.position.set(4, 41, 0);
-          enoG.add(enoHill, seaCandle, candleLamp);
-          enoG.position.set(-215, -0.5, 535);
+          candleLamp.position.set(6, 46.2, 0);
+          enoG.add(enoMain, enoEast, enoWest, seaCandle, candleDeck, candleLamp);
+          enoG.position.set(-232, -0.5, 498);
           routeGroup.add(enoG);
-          landmarkAnchors.enoshima = new THREE.Vector3(-215, 22, 535);
+          landmarkAnchors.enoshima = new THREE.Vector3(-232, 24, 498);
 
           // Circling coastal seagulls gliding over Shichirigahama beach & ocean
           var gullMat = new THREE.MeshBasicMaterial({ color: 0xf7fbff, side: THREE.DoubleSide });
@@ -2287,17 +2566,31 @@
           routeGroup.add(torii);
         }
 
-        // Track ribbons + darkened ballast + metallic steel rails + dark weathered sleepers
+        // Track ribbons + darkened ballast + metallic steel rails (JP: rusty dark-brown rail webs #4f3d32 + gleaming metallic railhead!)
         var railMat = new THREE.MeshStandardMaterial({
           color: 0x3c3f45, roughness: 0.36, metalness: 0.72, envMapIntensity: 0.42
         });
-        var bedTex = cloneTiledTex(sceneTex.ballast, 2, 2, true);
+        var railRustWebMat = new THREE.MeshStandardMaterial({
+          color: 0x4f3d32, roughness: 0.84, metalness: 0.28, envMapIntensity: 0.20
+        });
+        var railJpTopMat = new THREE.MeshStandardMaterial({
+          color: 0x7e848c, roughness: 0.28, metalness: 0.78, envMapIntensity: 0.92
+        });
+        var railMatActive = (state.routeId === "jp")
+          ? [railRustWebMat, railRustWebMat, railJpTopMat, railRustWebMat, railRustWebMat, railRustWebMat]
+          : railMat;
+        var bedTex = cloneTiledTex(sceneTex.ballast, state.routeId === "jp" ? 2.6 : 2, state.routeId === "jp" ? 2.6 : 2, true);
         var bedMat = bedTex
           ? new THREE.MeshStandardMaterial({
-              color: 0x868078, map: bedTex, bumpMap: bedTex, bumpScale: 0.055,
-              roughness: 0.96, metalness: 0.0, envMapIntensity: 0.14
+              color: state.routeId === "jp" ? 0x5c5750 : 0x868078,
+              map: bedTex,
+              bumpMap: bedTex,
+              bumpScale: state.routeId === "jp" ? 0.075 : 0.055,
+              roughness: 0.97,
+              metalness: 0.0,
+              envMapIntensity: state.routeId === "jp" ? 0.09 : 0.14
             })
-          : new THREE.MeshLambertMaterial({ color: 0x4c4741 });
+          : new THREE.MeshLambertMaterial({ color: state.routeId === "jp" ? 0x3e3a34 : 0x4c4741 });
         var poleMat = new THREE.MeshLambertMaterial({ color: 0x353b44 });
         var pierMat = new THREE.MeshStandardMaterial({ color: 0x62605b, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
         var stepCount = 260;
@@ -2335,34 +2628,39 @@
           }
 
           [-2.9, -1.5, 1.5, 2.9].forEach(function (rxOff) {
-            var rMesh = new THREE.Mesh(railGeo, railMat);
+            var rMesh = new THREE.Mesh(railGeo, railMatActive);
             var rp = sp.pos.clone().addScaledVector(sp.right, rxOff);
             rMesh.position.set(rp.x, rp.y + 0.04, rp.z);
             rMesh.rotation.y = yaw;
             routeGroup.add(rMesh);
           });
 
-          // Overhead catenary portal every 10 segments (skip directly inside station platforms so no pole pierces decks!)
+          // Overhead catenary portals (JP uses cleaner railway-photo spacing every 14 segments & slimmer profile; skip inside stations!)
+          var gantryStride = (state.routeId === "jp") ? 14 : 10;
           var insideStation = rt.stations.some(function (st) { return Math.abs(signedDelta(sPos, st.s)) < 13.5; });
-          if (i % 10 === 0 && !insideStation) {
+          if (i % gantryStride === 0 && !insideStation) {
             var gPole;
             if (glbTemplates.gantry) {
               gPole = glbTemplates.gantry.clone(true);
+              if (state.routeId === "jp") gPole.scale.set(1.0, 1.0, 0.74);
               gPole.traverse(function (n) {
                 n.userData = n.userData || {};
                 n.userData.isGlbProp = true;
                 if (n.isMesh) {
                   n.castShadow = true;
-                  if (n.material && n.material.isMeshStandardMaterial) n.material.envMapIntensity = 0.42;
+                  if (n.material && n.material.isMeshStandardMaterial) {
+                    n.material.envMapIntensity = state.routeId === "jp" ? 0.30 : 0.42;
+                  }
                 }
               });
             } else {
               gPole = new THREE.Group();
-              var pL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.8, 0.24), poleMat);
+              var pThick = state.routeId === "jp" ? 0.18 : 0.24;
+              var pL = new THREE.Mesh(new THREE.BoxGeometry(pThick, 5.8, pThick), poleMat);
               pL.position.set(-4.35, 2.9, 0);
-              var pR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.8, 0.24), poleMat);
+              var pR = new THREE.Mesh(new THREE.BoxGeometry(pThick, 5.8, pThick), poleMat);
               pR.position.set(4.35, 2.9, 0);
-              var arm = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.22, 0.22), poleMat);
+              var arm = new THREE.Mesh(new THREE.BoxGeometry(8.9, 0.18, 0.18), poleMat);
               arm.position.set(0, 5.4, 0);
               gPole.add(pL, pR, arm);
             }
@@ -2492,13 +2790,14 @@
           }
         }
 
-        // Instanced Multi-Tone Muted Olive/Forest Roadside Shrubs (smooth organic crowns, 3 natural tones, zero neon green!)
+        // Instanced Multi-Tone Muted Olive/Forest Roadside Shrubs (organic dark olive/moss tones, preserved across applySeason!)
         if (typeof THREE.InstancedMesh === "function") {
-          var shrubCols = [0x3b5435, 0x2e452b, 0x4b5f3d];
+          var shrubCols = [0x2a3f28, 0x203421, 0x384a2d];
           var shrubGeo = new THREE.IcosahedronGeometry(1.05, 1);
           var hkRivShrub = (state.routeId === "hk") ? sampleTrack(rt.bridgeS, 0).pos.x : 9999;
           shrubCols.forEach(function (hex, scIdx) {
-            var sMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.14 });
+            var sMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
+            sMat.userData = { summerHex: hex };
             treeLeavesMats.push(sMat);
             var sInst = new THREE.InstancedMesh(shrubGeo, sMat, 75);
             var sDum = new THREE.Object3D();
@@ -2526,16 +2825,27 @@
           });
         }
 
-        // Overhead contact wires above both lanes (subtle opacity so they sit cleanly against sky)
-        var wireMat = new THREE.LineBasicMaterial({ color: 0x262d36, transparent: true, opacity: 0.42 });
+        // Overhead contact & messenger wires above both lanes (fine dark-grey perspective lines!)
+        var wireMat = new THREE.LineBasicMaterial({ color: 0x262d36, transparent: true, opacity: state.routeId === "jp" ? 0.50 : 0.42 });
+        var messWireMat = new THREE.LineBasicMaterial({ color: 0x353c45, transparent: true, opacity: 0.34 });
         [-2.2, 2.2].forEach(function (laneOff) {
           var wPts = [];
-          for (var wi = 0; wi <= 160; wi++) {
-            var wsp = sampleTrack((wi / 160) * TRACK_LEN, laneOff);
+          var mPts = [];
+          for (var wi = 0; wi <= 200; wi++) {
+            var sW = (wi / 200) * TRACK_LEN;
+            var wsp = sampleTrack(sW, laneOff);
             wPts.push(new THREE.Vector3(wsp.pos.x, wsp.pos.y + 4.70, wsp.pos.z));
+            if (state.routeId === "jp") {
+              // Subtle catenary sag between masts (~86m span) for authentic rail photography perspective!
+              var spanPhase = ((sW % 86.15) / 86.15);
+              var sag = 4.0 * spanPhase * (1.0 - spanPhase) * 0.24;
+              mPts.push(new THREE.Vector3(wsp.pos.x, wsp.pos.y + 5.26 - sag, wsp.pos.z));
+            }
           }
-          var wGeo = new THREE.BufferGeometry().setFromPoints(wPts);
-          routeGroup.add(new THREE.Line(wGeo, wireMat));
+          routeGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(wPts), wireMat));
+          if (state.routeId === "jp" && mPts.length) {
+            routeGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(mPts), messWireMat));
+          }
         });
 
         // Stations & platforms: matte-metallic steel canopies, yellow tactile edge line, benches & passengers!
@@ -3106,25 +3416,207 @@
             bldgMaterials.push(bm);
           }
         }
-        var trunkMat = new THREE.MeshLambertMaterial({ color: 0x5c4028 });
-        var leafMat = new THREE.MeshStandardMaterial({ color: 0x3e5c3a, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.14 });
+        var trunkMat = new THREE.MeshLambertMaterial({ color: 0x4d3724 });
+        var leafMat = new THREE.MeshStandardMaterial({ color: 0x2c432b, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.10 });
+        leafMat.userData = { summerHex: 0x2c432b };
         treeLeavesMats.push(leafMat);
 
-        // Trackside Kamakura weathered wooden fence posts along coastal & village segments (JP route only)
+        // Trackside Kamakura weathered cedar fences, north-side guardrails, utility streetlight poles & instanced coastal black pines!
         if (state.routeId === "jp") {
           var jpFenceTex = cloneTiledTex(sceneTex.jpWoodPlank, 4, 1, true);
           var jpFenceMat = jpFenceTex
-            ? new THREE.MeshStandardMaterial({ color: 0xc2b8ac, map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.032, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 })
+            ? new THREE.MeshStandardMaterial({ color: 0xbfb5a8, map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.042, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.16 })
             : new THREE.MeshLambertMaterial({ color: 0x6d5844 });
-          for (var fi = 0; fi < 50; fi++) {
-            var fs = (fi * 32) % TRACK_LEN;
-            if (Math.abs(signedDelta(fs, rt.crossingS)) < 24) continue;
+          var jpFencePostMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.12 });
+          for (var fi = 0; fi < 52; fi++) {
+            var fs = (fi * 30.8) % TRACK_LEN;
+            if (Math.abs(signedDelta(fs, rt.crossingS)) < 22) continue;
+            var nearStF = rt.stations.some(function (st) { return Math.abs(signedDelta(fs, st.s)) < 16; });
+            if (nearStF) continue;
             var fsp = sampleTrack(fs, -6.2);
-            if (fsp.pos.z > 183) continue;
-            var fMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.15, 11.5), jpFenceMat);
-            fMesh.position.set(fsp.pos.x, fsp.pos.y + 0.50, fsp.pos.z);
+            if (fsp.pos.z > 175) continue;
+            var fMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 11.2), jpFenceMat);
+            fMesh.position.set(fsp.pos.x, fsp.pos.y + 0.42, fsp.pos.z);
             fMesh.rotation.y = Math.atan2(fsp.tan.x, fsp.tan.z);
+            fMesh.castShadow = true;
             routeGroup.add(fMesh);
+          }
+
+          // North-side Japanese concrete utility / streetlight poles (staggered along mountain side, clear of bridge cam!)
+          if (typeof THREE.InstancedMesh === "function") {
+            var jpPoleN = 46;
+            var jpPoleMat = new THREE.MeshStandardMaterial({ color: 0x666a6e, roughness: 0.86, metalness: 0.12, envMapIntensity: 0.18 });
+            var jpCrossMat = new THREE.MeshStandardMaterial({ color: 0x40464d, roughness: 0.62, metalness: 0.45, envMapIntensity: 0.30 });
+            var jpLampMat = new THREE.MeshStandardMaterial({ color: 0xfff0c8, emissive: 0xffd278, emissiveIntensity: 0.14 });
+            stationLampMats.push(jpLampMat);
+            var jpPoleInst = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.085, 0.135, 7.6, 7), jpPoleMat, jpPoleN);
+            var jpCrossInst = new THREE.InstancedMesh(new THREE.BoxGeometry(1.55, 0.10, 0.12), jpCrossMat, jpPoleN);
+            var jpLampInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.68, 0.14, 0.24), jpLampMat, jpPoleN);
+            var jpPDum = new THREE.Object3D();
+            var jpPCnt = 0;
+            for (var jpi = 0; jpi < jpPoleN; jpi++) {
+              var jps = (jpi / jpPoleN) * TRACK_LEN;
+              if (Math.abs(signedDelta(jps, rt.crossingS)) < 18) continue;
+              if (Math.abs(signedDelta(jps, rt.bridgeS + 14)) < 26) continue;
+              var nearStP = rt.stations.some(function (st) { return Math.abs(signedDelta(jps, st.s)) < 16; });
+              if (nearStP) continue;
+              // Always pick the north (landward / lower-Z) side of the track!
+              var candA = sampleTrack(jps, 8.2);
+              var candB = sampleTrack(jps, -8.2);
+              var pSp = (candA.pos.z < candB.pos.z) ? candA : candB;
+              if (pSp.pos.z > 168) continue;
+              var pYaw = Math.atan2(pSp.tan.x, pSp.tan.z);
+              jpPDum.position.set(pSp.pos.x, 3.45, pSp.pos.z);
+              jpPDum.rotation.set(0, pYaw, 0);
+              jpPDum.updateMatrix();
+              jpPoleInst.setMatrixAt(jpPCnt, jpPDum.matrix);
+              jpPDum.position.set(pSp.pos.x, 6.75, pSp.pos.z);
+              jpPDum.updateMatrix();
+              jpCrossInst.setMatrixAt(jpPCnt, jpPDum.matrix);
+              jpPDum.position.set(pSp.pos.x, 5.85, pSp.pos.z);
+              jpPDum.updateMatrix();
+              jpLampInst.setMatrixAt(jpPCnt, jpPDum.matrix);
+              jpPCnt++;
+            }
+            jpPoleInst.count = jpPCnt; jpPoleInst.instanceMatrix.needsUpdate = true;
+            jpCrossInst.count = jpPCnt; jpCrossInst.instanceMatrix.needsUpdate = true;
+            jpLampInst.count = jpPCnt; jpLampInst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(jpPoleInst, jpCrossInst, jpLampInst);
+
+            // Instanced Japanese Coastal Black Pines (小型黑松 — layered organic cloud pads in deep muted olive/moss pine green!)
+            var pineN = 96;
+            var pineTrunkInst = new THREE.InstancedMesh(
+              new THREE.CylinderGeometry(0.13, 0.23, 3.1, 6),
+              new THREE.MeshStandardMaterial({ color: 0x443325, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.08 }),
+              pineN
+            );
+            var pineCrownMat1 = new THREE.MeshStandardMaterial({ color: 0x223624, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
+            pineCrownMat1.userData = { summerHex: 0x223624 };
+            var pineCrownMat2 = new THREE.MeshStandardMaterial({ color: 0x2f442c, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
+            pineCrownMat2.userData = { summerHex: 0x2f442c };
+            treeLeavesMats.push(pineCrownMat1, pineCrownMat2);
+            var pineTier1Inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.55, 1), pineCrownMat1, pineN);
+            var pineTier2Inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.18, 1), pineCrownMat2, pineN);
+            var pnDum = new THREE.Object3D();
+            var pnCnt = 0;
+            for (var pni = 0; pni < pineN; pni++) {
+              var pns = (pni * 16.65 + (pni % 5) * 2.3) % TRACK_LEN;
+              if (Math.abs(signedDelta(pns, rt.crossingS)) < 20) continue;
+              if (Math.abs(signedDelta(pns, rt.bridgeS + 14)) < 24) continue;
+              var pnDist = 11.5 + ((pni * 7) % 28);
+              var cN1 = sampleTrack(pns, pnDist);
+              var cN2 = sampleTrack(pns, -pnDist);
+              var pnSp = (cN1.pos.z < cN2.pos.z) ? cN1 : cN2;
+              if (pnSp.pos.z > 165) continue;
+              var pSc = 0.76 + ((pni * 13) % 7) * 0.11;
+              var pRot = (pni * 1.37) % (Math.PI * 2);
+              pnDum.position.set(pnSp.pos.x, 1.25 * pSc - 0.35, pnSp.pos.z);
+              pnDum.rotation.set(0, pRot, Math.sin(pni) * 0.06);
+              pnDum.scale.set(pSc, pSc, pSc);
+              pnDum.updateMatrix();
+              pineTrunkInst.setMatrixAt(pnCnt, pnDum.matrix);
+              pnDum.position.set(pnSp.pos.x + Math.cos(pRot) * 0.35, 2.75 * pSc - 0.35, pnSp.pos.z + Math.sin(pRot) * 0.35);
+              pnDum.rotation.set(0, pRot, 0);
+              pnDum.scale.set(pSc * 1.22, pSc * 0.56, pSc * 1.08);
+              pnDum.updateMatrix();
+              pineTier1Inst.setMatrixAt(pnCnt, pnDum.matrix);
+              pnDum.position.set(pnSp.pos.x - Math.cos(pRot) * 0.28, 3.65 * pSc - 0.35, pnSp.pos.z - Math.sin(pRot) * 0.28);
+              pnDum.scale.set(pSc * 1.04, pSc * 0.52, pSc * 0.98);
+              pnDum.updateMatrix();
+              pineTier2Inst.setMatrixAt(pnCnt, pnDum.matrix);
+              pnCnt++;
+            }
+            pineTrunkInst.count = pnCnt; pineTrunkInst.instanceMatrix.needsUpdate = true;
+            pineTier1Inst.count = pnCnt; pineTier1Inst.instanceMatrix.needsUpdate = true;
+            pineTier2Inst.count = pnCnt; pineTier2Inst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(pineTrunkInst, pineTier1Inst, pineTier2Inst);
+          }
+
+          // Organic Staggered North-Side Kamakura Timber Village Clusters (错落日式木屋 + 切妻/寄棟瓦頂 + 木圍欄!)
+          var ridgeMat = new THREE.MeshStandardMaterial({ color: 0x343940, roughness: 0.78, metalness: 0.12, envMapIntensity: 0.20 });
+          var eaveMat = new THREE.MeshStandardMaterial({ color: 0x3f3329, roughness: 0.88, metalness: 0.04, envMapIntensity: 0.14 });
+          var houseSlots = 44;
+          for (var hi = 0; hi < houseSlots; hi++) {
+            // Non-uniform staggered spacing along track so houses form natural clusters rather than uniform toy rows!
+            var hs = (hi * 36.2 + Math.sin(hi * 1.9) * 9.5 + TRACK_LEN) % TRACK_LEN;
+            if (Math.abs(signedDelta(hs, rt.crossingS)) < 28) continue;
+            if (Math.abs(signedDelta(hs, rt.overpassS)) < 24) continue;
+            if (Math.abs(signedDelta(hs, rt.bridgeS + 14)) < 32) continue;
+            var nearStH = rt.stations.some(function (st) { return Math.abs(signedDelta(hs, st.s)) < 18; });
+            if (nearStH) continue;
+            var hDist = 14.5 + ((hi * 11) % 19) + (hi % 2) * 3.5;
+            var hcA = sampleTrack(hs, hDist);
+            var hcB = sampleTrack(hs, -hDist);
+            var hSp = (hcA.pos.z < hcB.pos.z) ? hcA : hcB;
+            if (hSp.pos.z > 162) continue;
+
+            var jw = 6.8 + ((hi * 5) % 5) * 1.05;
+            var jd = 6.0 + ((hi * 3) % 4) * 0.95;
+            var jh = (hi % 3 === 0) ? (3.9 + (hi % 2) * 0.5) : (5.8 + (hi % 3) * 0.75); // mix 1-story & 2-story!
+            var hGrp = new THREE.Group();
+
+            var wallGeo = makeAspectBoxGeo(jw, jh, jd, 7.2, 6.2);
+            var hWall = new THREE.Mesh(wallGeo, bldgMaterials[hi % bldgMaterials.length]);
+            hWall.position.y = jh * 0.5;
+            hWall.castShadow = true;
+            hWall.receiveShadow = true;
+            hGrp.add(hWall);
+
+            // Dark wooden eaves skirt & optional ground-floor overhang veranda
+            var eaveTrim = new THREE.Mesh(new THREE.BoxGeometry(jw + 0.7, 0.22, jd + 0.7), eaveMat);
+            eaveTrim.position.y = jh - 0.04;
+            hGrp.add(eaveTrim);
+            if (jh > 5.0) {
+              var midEave = new THREE.Mesh(new THREE.BoxGeometry(jw + 0.55, 0.16, jd + 0.55), jpRoofMat || ridgeMat);
+              midEave.position.y = 3.05;
+              hGrp.add(midEave);
+            }
+
+            // Mix Japanese Kirizuma (gabled) & Yosemune (hipped) kawara tile roofs!
+            var roofH = 2.0 + (hi % 3) * 0.45;
+            if (hi % 2 === 0) {
+              // Authentic gabled roof (3-sided triangular prism extruded along width!)
+              var gShape = new THREE.Shape();
+              var rHalf = jd * 0.5 + 0.55;
+              gShape.moveTo(-rHalf, 0);
+              gShape.lineTo(rHalf, 0);
+              gShape.lineTo(0, roofH);
+              gShape.closePath();
+              var gGeo = new THREE.ExtrudeGeometry(gShape, { depth: jw + 0.9, bevelEnabled: false });
+              gGeo.rotateY(Math.PI / 2);
+              gGeo.translate(-(jw + 0.9) * 0.5, jh, 0);
+              var gRoof = new THREE.Mesh(gGeo, jpRoofMat || ridgeMat);
+              gRoof.castShadow = true;
+              hGrp.add(gRoof);
+              var gRidge = new THREE.Mesh(new THREE.BoxGeometry(jw + 1.0, 0.22, 0.28), ridgeMat);
+              gRidge.position.y = jh + roofH + 0.04;
+              hGrp.add(gRidge);
+            } else {
+              var hRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(Math.max(jw, jd) * 0.78, roofH + 0.35, 4),
+                jpRoofMat || ridgeMat
+              );
+              hRoof.rotation.y = Math.PI / 4;
+              hRoof.position.y = jh + (roofH + 0.35) * 0.5 - 0.08;
+              hRoof.castShadow = true;
+              hGrp.add(hRoof);
+            }
+
+            // Weathered wooden courtyard fence (jp_wood_plank.jpg) along the track-facing front of the lot
+            var lotFence = new THREE.Mesh(new THREE.BoxGeometry(jw + 2.4, 1.15, 0.16), jpFenceMat);
+            lotFence.position.set(0, 0.58, jd * 0.5 + 1.35);
+            lotFence.castShadow = true;
+            hGrp.add(lotFence);
+            [-jw * 0.5 - 1.1, jw * 0.5 + 1.1].forEach(function (pxF) {
+              var fp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.30, 0.22), jpFencePostMat);
+              fp.position.set(pxF, 0.65, jd * 0.5 + 1.35);
+              hGrp.add(fp);
+            });
+
+            hGrp.position.set(hSp.pos.x, -0.35, hSp.pos.z);
+            // Organic slight angle jitter (±11°) so houses feel authentically lived-in along coastal lanes
+            hGrp.rotation.y = Math.atan2(hSp.tan.x, hSp.tan.z) + Math.sin(hi * 2.7) * 0.19;
+            routeGroup.add(hGrp);
           }
         }
 
@@ -3141,13 +3633,14 @@
           if (state.routeId === "jp" && bp.pos.z > 180) continue;
           if (j % 3 === 0 && !nearCross && !nearOver && !nearBridgeCam) {
             if (state.routeId === "jp") {
-              // Authentic low-rise 2-story Kamakura house + pitched kawara tile roof
-              var jw = 8.5 + (j % 4) * 1.4;
-              var jd = 7.5 + (j % 3) * 1.3;
-              var jh = 5.8 + (j % 3) * 1.3;
+              // Secondary tier of hillside Kamakura village houses (further back on the north slope!)
+              if (bp.pos.z > 145) continue;
+              var jw = 7.6 + (j % 4) * 1.2;
+              var jd = 6.8 + (j % 3) * 1.1;
+              var jh = 5.2 + (j % 3) * 1.1;
               var hGroup = new THREE.Group();
               var hWall = new THREE.Mesh(
-                new THREE.BoxGeometry(jw, jh, jd),
+                makeAspectBoxGeo(jw, jh, jd, 7.2, 6.2),
                 bldgMaterials[j % bldgMaterials.length]
               );
               hWall.position.y = jh * 0.5;
@@ -3155,7 +3648,7 @@
               hWall.receiveShadow = true;
               hGroup.add(hWall);
               var roofR = Math.max(jw, jd) * 0.78;
-              var roofH = 2.6 + (j % 2) * 0.6;
+              var roofH = 2.4 + (j % 2) * 0.5;
               var hRoof = new THREE.Mesh(
                 new THREE.ConeGeometry(roofR, roofH, 4),
                 jpRoofMat || new THREE.MeshLambertMaterial({ color: 0x3b4048 })
@@ -3165,7 +3658,7 @@
               hRoof.castShadow = true;
               hGroup.add(hRoof);
               hGroup.position.set(bp.pos.x, -0.35, bp.pos.z);
-              hGroup.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
+              hGroup.rotation.y = Math.atan2(bp.tan.x, bp.tan.z) + Math.sin(j * 1.7) * 0.16;
               routeGroup.add(hGroup);
             } else {
               var bw = 12 + (j % 4) * 3;
@@ -3269,7 +3762,7 @@
             return false;
           }
         }
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.75 : 1.25));
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, state.highQuality ? 1.5 : 1.15));
         renderer.setSize(window.innerWidth, window.innerHeight, false);
         renderer.outputEncoding = THREE.sRGBEncoding;
         renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -3354,8 +3847,12 @@
       function updateCamera() {
         if (!camera || !trackCurve) return;
         var rt = ROUTES[state.routeId];
+        var isPortrait = (window.innerHeight > window.innerWidth);
         var fovMap = { 24: 66, 35: 50, 50: 36, 85: 22, 135: 14 };
-        var desiredFov = state.photoMode ? (fovMap[state.focalMm] || 50) : (state.camMode === "cab" ? 56 : (state.camMode === "platform" ? 26 : 44));
+        var baseFov = (state.camMode === "cab") ? 56 :
+                      (state.camMode === "platform") ? 26 :
+                      (state.camMode === "bridge" && state.routeId === "jp" && isPortrait) ? 54 : 42;
+        var desiredFov = state.photoMode ? (fovMap[state.focalMm] || 50) : baseFov;
         if (Math.abs(camera.fov - desiredFov) > 0.2) {
           camera.fov = desiredFov;
           camera.updateProjectionMatrix();
@@ -3364,12 +3861,13 @@
         if (state.camMode === "chase") {
           var sp = sampleTrack(state.s, -2.2);
           var baseYaw = Math.atan2(sp.tan.x, sp.tan.z) + Math.PI + state.orbitYaw;
-          var effDist = state.orbitDist + (state.routeId === "jp" ? 5.5 : 0.0);
+          var effDist = state.orbitDist + (state.routeId === "jp" ? 5.2 : 0.0) + (isPortrait ? 6.4 : 0.0);
           var cx = sp.pos.x + Math.sin(baseYaw) * Math.cos(state.orbitPitch) * effDist;
-          var cy = Math.max(1.35, sp.pos.y + 1.55 + Math.sin(state.orbitPitch) * effDist);
+          var cy = Math.max(1.15, sp.pos.y + 1.25 + Math.sin(state.orbitPitch) * effDist);
           var cz = sp.pos.z + Math.cos(baseYaw) * Math.cos(state.orbitPitch) * effDist;
           camera.position.set(cx, cy, cz);
-          camera.lookAt(sp.pos.x, sp.pos.y + 2.02, sp.pos.z);
+          // Slight heroic upward tilt from railfan eye level toward train upper body & open sky!
+          camera.lookAt(sp.pos.x, sp.pos.y + (isPortrait ? 1.92 : 2.26), sp.pos.z);
         } else if (state.camMode === "cab") {
           var noseOff = (state.routeId === "jp" && jpCar1Group) ? 9.8 : 5.4;
           var cp = sampleTrack(state.s + noseOff, -2.2);
@@ -3384,12 +3882,11 @@
           camera.lookAt(ahead.pos.x, ahead.pos.y + 1.65 + state.pitchSmooth * 1.2, ahead.pos.z);
         } else if (state.camMode === "bridge") {
           if (state.routeId === "jp") {
-            // North side looking south across the seaside track, Shonan ocean & snow-capped Mt. Fuji
-            // Slight upward pitch keeps Mt. Fuji snow cap cleanly below the top speed badge!
-            var jbp = sampleTrack(rt.bridgeS + 14, 28);
+            // Elevated Shichirigahama railfan vantage: frames Enoden track + Route 134 + surf foam + Enoshima + snow-capped Mt. Fuji unobstructed!
+            var jbp = sampleTrack(rt.bridgeS + 14, isPortrait ? 34 : 28);
             var jtgt = sampleTrack(rt.bridgeS, 0).pos;
-            camera.position.set(jbp.pos.x, jbp.pos.y + 8.8, jbp.pos.z);
-            camera.lookAt(jtgt.x + 12, jtgt.y + 16.5, jtgt.z + 95);
+            camera.position.set(jbp.pos.x, jbp.pos.y + (isPortrait ? 10.6 : 9.4), jbp.pos.z);
+            camera.lookAt(jtgt.x + (isPortrait ? 22 : -10), jtgt.y + (isPortrait ? 4.8 : 11.2), jtgt.z + 115);
           } else {
             var bp = sampleTrack(rt.bridgeS + 32, -22);
             var tgt = sampleTrack(state.s, -2.2);
@@ -4128,7 +4625,7 @@
           var dx = e.clientX - drag.x, dy = e.clientY - drag.y;
           drag.x = e.clientX; drag.y = e.clientY;
           state.orbitYaw -= dx * 0.006;
-          state.orbitPitch = Math.max(0.06, Math.min(0.85, state.orbitPitch + dy * 0.005));
+          state.orbitPitch = Math.max(-0.02, Math.min(0.85, state.orbitPitch + dy * 0.005));
         });
         window.addEventListener("pointerup", function () { drag.on = false; });
 
@@ -4479,15 +4976,13 @@
           if (!state.paused) cloudGroup.rotation.y += dt * 0.0022;
         }
 
-        // Subtle animated water ripples & coastal foam pulse
+        // Subtle animated water ripples & Shonan GLSL ocean wave clock
         if (waterBumpTex && !state.paused) {
           waterBumpTex.offset.x = (waterBumpTex.offset.x + dt * 0.035) % 1;
           waterBumpTex.offset.y = (waterBumpTex.offset.y + dt * 0.022) % 1;
         }
-        if (shoreFoamMesh && !state.paused) {
-          var waveT = now * 0.0018;
-          shoreFoamMesh.position.z = 205 + Math.sin(waveT) * 1.25;
-          shoreFoamMesh.material.opacity = 0.56 + Math.sin(waveT + 0.6) * 0.18;
+        if (jpOceanMat && jpOceanMat.uniforms && !state.paused) {
+          jpOceanMat.uniforms.uTime.value = now * 0.001;
         }
 
         updateCamera();
