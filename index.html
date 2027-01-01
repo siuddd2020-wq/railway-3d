@@ -744,8 +744,8 @@
           bridgeS: 590,
           overpassS: 360,
           waterY: -4.2,
-          skyDay: 0xd6e5f0, skyDusk: 0xe28d5e, skyNight: 0x0b1526,
-          groundColor: 0x5c6358, snowGround: 0xd4dfe8
+          skyDay: 0xd6e5f0, skyDusk: 0xe89c6c, skyNight: 0x121b2b,
+          groundColor: 0xd0d4ca, snowGround: 0xd4dfe8
         },
         jp: {
           name: "鎌倉海濱電車線",
@@ -766,8 +766,8 @@
           bridgeS: 580,
           overpassS: 295,
           waterY: -1.8,
-          skyDay: 0xdde5ea, skyDusk: 0xe29568, skyNight: 0x0b1526,
-          groundColor: 0x525d4c, snowGround: 0xd4dfe8
+          skyDay: 0xdde5ea, skyDusk: 0xe89c6c, skyNight: 0x121b2b,
+          groundColor: 0xdcd9ce, snowGround: 0xd4dfe8
         }
       };
 
@@ -1076,13 +1076,17 @@
       var hemiLight = null, sunLight = null, fillLight = null;
       var skyDome = null, skyDomeMat = null, cloudGroup = null, pmremGen = null, envRT = null;
       var routeGroup = null;
-      var groundMat = null, groundTex = null, sandTex = null, shadowBlobTex = null;
+      var groundMat = null, groundTex = null, groundBumpTex = null, shoulderTex = null, sandTex = null, shadowBlobTex = null;
+      var headlightBeamTex = null, headlightPoolTex = null, lampGlowTex = null, jpHouseEmissiveTex = null;
+      var nightGlowSprites = null, nightGroundPools = null;
+      var foliageTex = { pine: null, banyan: null, scrub: null, bark: null };
       var waterMat = null, jpOceanMat = null, waterBumpTex = null, shoreFoamMesh = null, wetSandTex = null;
       var fumiArms = [], fumiLamps = [];
       var stationPassengers = [], coastalCars = [], seagulls = [], glbDoorLeaves = [], trainCabinLightMats = [];
       var landmarkAnchors = { fuji: null, torii: null, enoshima: null };
       var treeLeavesMats = [];
       var stationLampMats = [];
+      var wetMaterials = [];
       var signalGlyphMesh = null, signalStopMat = null, signalGoMat = null;
       var roadCars = [];
       var playerCar1 = null, playerCar2 = null, aiTrain = null;
@@ -1268,8 +1272,7 @@
         var specs = [
           { key: "spring", count: 220, color: 0xffa6c9, size: 0.9, spread: 130, speedY: 3.5 },
           { key: "autumn", count: 180, color: 0xe67e22, size: 0.85, spread: 130, speedY: 4.0 },
-          { key: "winter", count: 260, color: 0xffffff, size: 0.78, spread: 130, speedY: 5.5 },
-          { key: "rain",   count: 340, color: 0xb7d9f7, size: 0.42, spread: 110, speedY: 34.0 }
+          { key: "winter", count: 260, color: 0xffffff, size: 0.78, spread: 130, speedY: 5.5 }
         ];
         specs.forEach(function (sp) {
           var geo = new THREE.BufferGeometry();
@@ -1284,7 +1287,7 @@
             color: sp.color,
             size: sp.size,
             transparent: true,
-            opacity: sp.key === "rain" ? 0.65 : 0.92,
+            opacity: 0.92,
             depthWrite: false
           });
           var pts = new THREE.Points(geo, mat);
@@ -1294,6 +1297,54 @@
           weather[sp.key] = pts;
           weatherData[sp.key] = sp;
         });
+
+        // Lightweight slanted rain streak LineSegments (780 streaks in 1 draw call, following camera cleanly!)
+        var rainCount = 780;
+        var rainSpread = 68;
+        var rainHeight = 34;
+        var rainPos = new Float32Array(rainCount * 6);
+        var rainMeta = new Float32Array(rainCount * 3); // [streakLen, windX, windZ]
+        for (var ri = 0; ri < rainCount; ri++) {
+          var rx = (Math.random() - 0.5) * rainSpread;
+          var ry = Math.random() * rainHeight;
+          var rz = (Math.random() - 0.5) * rainSpread;
+          var len = 1.55 + Math.random() * 0.95;
+          var wx = 0.38 + Math.random() * 0.18;
+          var wz = 0.12 + Math.random() * 0.08;
+          var off = ri * 6;
+          rainPos[off]     = rx;
+          rainPos[off + 1] = ry;
+          rainPos[off + 2] = rz;
+          rainPos[off + 3] = rx + wx;
+          rainPos[off + 4] = ry + len;
+          rainPos[off + 5] = rz + wz;
+          rainMeta[ri * 3]     = len;
+          rainMeta[ri * 3 + 1] = wx;
+          rainMeta[ri * 3 + 2] = wz;
+        }
+        var rainGeo = new THREE.BufferGeometry();
+        rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+        var rainMat = new THREE.LineBasicMaterial({
+          color: 0xcddae5,
+          transparent: true,
+          opacity: 0.46,
+          depthWrite: false
+        });
+        var rainLines = new THREE.LineSegments(rainGeo, rainMat);
+        rainLines.visible = false;
+        rainLines.frustumCulled = false;
+        scene.add(rainLines);
+        weather.rain = rainLines;
+        weatherData.rain = {
+          key: "rain",
+          isLines: true,
+          count: rainCount,
+          spread: rainSpread,
+          height: rainHeight,
+          speedY: 38.0,
+          speedX: 5.4,
+          meta: rainMeta
+        };
       }
 
       /* ================= SAFE applySeason() (ZERO undefined.visible!) ================= */
@@ -1313,7 +1364,7 @@
         // Ground & foliage color update
         if (groundMat) {
           var gColor = state.season === "winter" ? rt.snowGround :
-                       state.season === "autumn" ? 0x8b7e48 : rt.groundColor;
+                       state.season === "autumn" ? 0xc2ae74 : rt.groundColor;
           groundMat.color.setHex(gColor);
         }
         var leafColor = state.season === "spring" ? 0xe89ab8 :
@@ -1332,23 +1383,190 @@
         applyTimeLighting();
       }
 
+      // Lightweight 512x512 seamlessly-tiled procedural natural ground texture (muted olive grass, dry straw, earthy soil mottles & fine gravel) + matching bump map!
       function makeGroundTexture() {
+        var S = 512;
         var c = document.createElement("canvas");
-        c.width = 256; c.height = 256;
+        c.width = S; c.height = S;
         var g = c.getContext("2d");
-        g.fillStyle = "#8a8f7e";
-        g.fillRect(0, 0, 256, 256);
-        for (var i = 0; i < 5200; i++) {
-          var x = (i * 73) % 256, y = (i * 137 + Math.floor(i / 256) * 29) % 256;
-          var shade = 102 + ((i * 31) % 56);
-          var warm = (i % 5 === 0) ? 8 : 0;
-          g.fillStyle = "rgba(" + (shade - 6 + warm) + "," + shade + "," + (shade - 18) + ",0.38)";
-          g.fillRect(x, y, 2 + (i % 4), 2 + ((i >> 2) % 3));
+
+        var bc = document.createElement("canvas");
+        bc.width = S; bc.height = S;
+        var bg = bc.getContext("2d");
+        bg.fillStyle = "#808080";
+        bg.fillRect(0, 0, S, S);
+
+        // Deterministic PRNG (Mulberry32) so zero diagonal scanline artifacts!
+        var seed = 133742;
+        function rnd() {
+          seed = (seed + 0x6D2B79F5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
         }
+        // Helper: draw seamlessly wrapped across all 3x3 periodic tile copies
+        function drawWrappedCircle(ctx, cx, cy, r, styleFn) {
+          for (var ox = -1; ox <= 1; ox++) {
+            var x = cx + ox * S;
+            if (x + r < 0 || x - r > S) continue;
+            for (var oy = -1; oy <= 1; oy++) {
+              var y = cy + oy * S;
+              if (y + r < 0 || y - r > S) continue;
+              ctx.fillStyle = styleFn(x, y, r);
+              ctx.beginPath();
+              ctx.arc(x, y, r, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+        }
+
+        // Base muted natural olive-earth turf
+        g.fillStyle = "#535d46";
+        g.fillRect(0, 0, S, S);
+
+        // Layer 1: Large macro organic soil, dry straw & mossy olive mottles (breaks up uniform felt carpet!)
+        var macroPal = [
+          [74, 85, 61, 0.44],   // deeper olive turf
+          [116, 110, 80, 0.36], // dry yellowed straw grass
+          [74, 66, 52, 0.40],   // dark earthy loam patch
+          [94, 98, 72, 0.34],   // sun-weathered sage grass
+          [60, 56, 46, 0.36],   // damp shadow soil
+          [106, 102, 86, 0.30]  // sandy gravel verge tint
+        ];
+        for (var mi = 0; mi < 68; mi++) {
+          var mx = rnd() * S, my = rnd() * S;
+          var mr = 32 + rnd() * 68;
+          var mp = macroPal[mi % macroPal.length];
+          drawWrappedCircle(g, mx, my, mr, function (x, y, r) {
+            var gr = g.createRadialGradient(x, y, r * 0.12, x, y, r);
+            gr.addColorStop(0, "rgba(" + mp[0] + "," + mp[1] + "," + mp[2] + "," + mp[3] + ")");
+            gr.addColorStop(0.65, "rgba(" + mp[0] + "," + mp[1] + "," + mp[2] + "," + (mp[3] * 0.45) + ")");
+            gr.addColorStop(1, "rgba(" + mp[0] + "," + mp[1] + "," + mp[2] + ",0)");
+            return gr;
+          });
+          var bVal = (mi % 2 === 0) ? 148 : 106;
+          drawWrappedCircle(bg, mx, my, mr * 0.85, function (x, y, r) {
+            var gr = bg.createRadialGradient(x, y, r * 0.1, x, y, r);
+            gr.addColorStop(0, "rgba(" + bVal + "," + bVal + "," + bVal + ",0.28)");
+            gr.addColorStop(1, "rgba(" + bVal + "," + bVal + "," + bVal + ",0)");
+            return gr;
+          });
+        }
+
+        // Layer 2: Mid-scale organic turf clumps, worn dirt specks & dry weed dapples
+        for (var di = 0; di < 220; di++) {
+          var dx = rnd() * S, dy = rnd() * S;
+          var dr = 7 + rnd() * 19;
+          var dp = macroPal[(di * 3 + 1) % macroPal.length];
+          drawWrappedCircle(g, dx, dy, dr, function (x, y, r) {
+            var gr = g.createRadialGradient(x, y, r * 0.1, x, y, r);
+            gr.addColorStop(0, "rgba(" + dp[0] + "," + dp[1] + "," + dp[2] + ",0.34)");
+            gr.addColorStop(1, "rgba(" + dp[0] + "," + dp[1] + "," + dp[2] + ",0)");
+            return gr;
+          });
+        }
+
+        // Layer 3: Fine dry & olive grass fiber strokes (4,800 organic short blades — no stripes!)
+        var bladeCols = [
+          "rgba(66,77,54,0.42)", "rgba(96,104,74,0.36)", "rgba(130,122,86,0.34)",
+          "rgba(58,54,43,0.38)", "rgba(82,92,66,0.38)"
+        ];
+        g.lineCap = "round";
+        for (var bi = 0; bi < 4800; bi++) {
+          var bx = rnd() * S, by = rnd() * S;
+          var ang = rnd() * Math.PI * 2;
+          var len = 2.5 + rnd() * 6.5;
+          g.strokeStyle = bladeCols[bi % bladeCols.length];
+          g.lineWidth = 0.8 + rnd() * 1.1;
+          g.beginPath();
+          g.moveTo(bx, by);
+          g.lineTo(bx + Math.cos(ang) * len, by + Math.sin(ang) * len);
+          g.stroke();
+        }
+
+        // Layer 4: Fine mineral gravel & soil clod grit (adds crisp close-range documentary texture!)
+        for (var pi = 0; pi < 2600; pi++) {
+          var px = rnd() * S, py = rnd() * S;
+          var ps = 1.0 + rnd() * 2.2;
+          var isLight = (pi % 3 === 0);
+          g.fillStyle = isLight ? "rgba(148,142,126,0.28)" : "rgba(42,38,31,0.34)";
+          g.fillRect(px, py, ps, ps);
+          bg.fillStyle = isLight ? "rgba(182,182,182,0.42)" : "rgba(74,74,74,0.42)";
+          bg.fillRect(px, py, ps + 0.6, ps + 0.6);
+        }
+
+        var maxAniso = (renderer && renderer.capabilities && renderer.capabilities.getMaxAnisotropy)
+          ? Math.min(4, renderer.capabilities.getMaxAnisotropy()) : 1;
+
         var tex = new THREE.CanvasTexture(c);
         tex.wrapS = THREE.RepeatWrapping;
         tex.wrapT = THREE.RepeatWrapping;
-        tex.repeat.set(110, 110);
+        tex.repeat.set(46, 46);
+        tex.anisotropy = maxAniso;
+        tex.encoding = THREE.sRGBEncoding;
+
+        groundBumpTex = new THREE.CanvasTexture(bc);
+        groundBumpTex.wrapS = THREE.RepeatWrapping;
+        groundBumpTex.wrapT = THREE.RepeatWrapping;
+        groundBumpTex.repeat.set(46, 46);
+        groundBumpTex.anisotropy = maxAniso;
+
+        return tex;
+      }
+
+      // Narrow dark-grey / muddy-brown gravel transition verge softening the ballast-to-grass edge on BOTH routes!
+      function makeBallastShoulderTexture() {
+        var W = 256, H = 128;
+        var c = document.createElement("canvas");
+        c.width = W; c.height = H;
+        var g = c.getContext("2d");
+        g.clearRect(0, 0, W, H);
+
+        // Horizontal cross-section across track width (0 = far left grass edge, 0.5 = track center, 1 = far right grass edge)
+        var grad = g.createLinearGradient(0, 0, W, 0);
+        grad.addColorStop(0.00, "rgba(74,66,54,0.00)");
+        grad.addColorStop(0.06, "rgba(74,66,54,0.45)");
+        grad.addColorStop(0.14, "rgba(62,56,47,0.88)");
+        grad.addColorStop(0.24, "rgba(50,46,40,0.96)");
+        grad.addColorStop(0.76, "rgba(50,46,40,0.96)");
+        grad.addColorStop(0.86, "rgba(62,56,47,0.88)");
+        grad.addColorStop(0.94, "rgba(74,66,54,0.45)");
+        grad.addColorStop(1.00, "rgba(74,66,54,0.00)");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, W, H);
+
+        // Organic muddy soil & loose scattered gravel stones along the outer left & right shoulder bands
+        var seed = 88421;
+        function rnd() {
+          seed = (seed + 0x6D2B79F5) | 0;
+          var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        }
+        var stoneCols = [
+          "rgba(96,90,80,0.72)", "rgba(68,62,54,0.76)", "rgba(116,108,95,0.62)",
+          "rgba(52,47,40,0.80)", "rgba(84,74,58,0.66)"
+        ];
+        for (var i = 0; i < 1600; i++) {
+          var side = (i % 2 === 0) ? 0 : 1;
+          var band = Math.pow(rnd(), 0.85) * 0.24; // concentrate stones along 0.02..0.26 and 0.74..0.98
+          var u = side === 0 ? (0.02 + band) : (0.98 - band);
+          var x = u * W;
+          var y = rnd() * H;
+          var r = 1.0 + rnd() * 2.6;
+          // Fade stone opacity gently near outer edge so border looks completely organic
+          var edgeDist = Math.min(u, 1.0 - u);
+          g.globalAlpha = Math.min(1.0, edgeDist / 0.09);
+          g.fillStyle = stoneCols[i % stoneCols.length];
+          g.beginPath();
+          g.ellipse(x, y, r * 1.2, r * 0.85, rnd() * 3.14, 0, Math.PI * 2);
+          g.fill();
+        }
+        g.globalAlpha = 1.0;
+
+        var tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.ClampToEdgeWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
         tex.encoding = THREE.sRGBEncoding;
         return tex;
       }
@@ -1491,6 +1709,260 @@
         return new THREE.CanvasTexture(c);
       }
 
+      /* ================= PROCEDURAL ALPHA-CUTOUT BOTANICAL FOLIAGE TEXTURES & GEOMETRIES ================= */
+      function ensureFoliageTextures() {
+        if (foliageTex.pine && foliageTex.banyan && foliageTex.scrub && foliageTex.bark) return;
+        function mkTex(w, h, drawFn) {
+          var c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          var g = c.getContext("2d");
+          g.clearRect(0, 0, w, h);
+          drawFn(g);
+          var t = new THREE.CanvasTexture(c);
+          t.encoding = THREE.sRGBEncoding;
+          t.needsUpdate = true;
+          return t;
+        }
+        // 1. Japanese Coastal Black Pine (黑松針葉簇 — feathered horizontal pine needle sprays, calibrated for ACES!)
+        foliageTex.pine = mkTex(256, 256, function (g) {
+          g.strokeStyle = "#483a2c";
+          g.lineCap = "round";
+          [[128, 220, 128, 126, 6], [128, 178, 66, 134, 4.5], [128, 174, 190, 130, 4.5], [128, 144, 84, 92, 3.5], [128, 140, 174, 90, 3.5]].forEach(function (b) {
+            g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
+          });
+          var pCols = ["#2f422d", "#3a5037", "#465e41", "#536a4a", "#354932", "#5f7453"];
+          var hubs = [
+            [128, 66, 44], [78, 86, 42], [178, 84, 42], [48, 126, 38], [208, 124, 38],
+            [102, 112, 44], [156, 110, 44], [80, 148, 36], [176, 146, 36], [128, 140, 42],
+            [128, 94, 40], [54, 152, 28], [202, 150, 28], [108, 52, 30], [150, 54, 30]
+          ];
+          for (var hi = 0; hi < hubs.length; hi++) {
+            var hx = hubs[hi][0], hy = hubs[hi][1], hr = hubs[hi][2];
+            for (var n = 0; n < 40; n++) {
+              var ang = (n / 40) * Math.PI * 2 + (hi * 0.41);
+              var len = hr * (0.48 + ((n * 19 + hi * 7) % 11) * 0.052);
+              var ci = (hy < 105 ? 2 : 0) + ((n + hi) % 4);
+              g.strokeStyle = pCols[ci % pCols.length];
+              g.lineWidth = 2.2 + (n % 2) * 0.9;
+              g.beginPath();
+              g.moveTo(hx, hy);
+              g.lineTo(hx + Math.cos(ang) * len, hy + Math.sin(ang) * len * 0.72);
+              g.stroke();
+            }
+          }
+        });
+        // 2. Hong Kong Street Banyan (細葉榕 — crisp fine micro-leaves grouped into irregular airy sub-clusters!)
+        foliageTex.banyan = mkTex(256, 256, function (g) {
+          g.strokeStyle = "#483f36";
+          g.lineCap = "round";
+          [[128, 224, 128, 124, 6], [128, 180, 68, 126, 4.5], [128, 176, 188, 122, 4.5], [128, 142, 86, 78, 3.5], [128, 138, 170, 80, 3.5]].forEach(function (b) {
+            g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
+          });
+          var bCols = ["#31482f", "#3c5638", "#486342", "#55704c", "#2a3e29", "#607955"];
+          var clusters = [
+            [128, 62, 40], [78, 84, 38], [178, 82, 38], [50, 128, 34], [206, 126, 34],
+            [102, 114, 42], [156, 112, 42], [82, 158, 34], [174, 156, 34], [128, 150, 40], [128, 102, 42]
+          ];
+          for (var ci2 = 0; ci2 < clusters.length; ci2++) {
+            var cx = clusters[ci2][0], cy = clusters[ci2][1], cr = clusters[ci2][2];
+            for (var li = 0; li < 42; li++) {
+              var a = li * 2.39996 + ci2 * 0.7;
+              var rr = Math.sqrt(li / 42) * cr;
+              var lx = cx + Math.cos(a) * rr * (0.94 + Math.sin(a * 3) * 0.16);
+              var ly = cy + Math.sin(a) * rr * (0.86 + Math.cos(a * 2) * 0.14);
+              if (lx < 10 || lx > 246 || ly < 12 || ly > 224) continue;
+              var shadeIdx = (ly < 115 ? 2 : 0) + ((li + ci2) % 4);
+              g.fillStyle = bCols[shadeIdx % bCols.length];
+              g.save();
+              g.translate(lx, ly);
+              g.rotate(a + (li % 5) * 0.3);
+              g.beginPath();
+              g.ellipse(0, 0, 5.2 + (li % 4) * 1.1, 2.8 + (li % 3) * 0.7, 0, 0, Math.PI * 2);
+              g.fill();
+              g.restore();
+            }
+          }
+        });
+        // 3. Natural Low Ground Scrub & Coastal Grass Tuft (tapered organic silhouette — ZERO boxy rectangular corners!)
+        foliageTex.scrub = mkTex(256, 256, function (g) {
+          var sCols = ["#3d4c36", "#4a583f", "#556147", "#626d51", "#44523b", "#6c7659"];
+          for (var i = 0; i < 115; i++) {
+            var u = (i + 0.5) / 115;
+            var bx = 22 + u * 212 + Math.sin(i * 3.1) * 8;
+            var env = Math.sin(Math.max(0.05, Math.min(0.95, u)) * Math.PI);
+            var h = (38 + ((i * 37) % 132)) * (0.35 + env * 0.85);
+            var spread = ((bx - 128) / 100) * 44 + Math.sin(i * 2.1) * 20;
+            var tipX = Math.max(10, Math.min(246, bx + spread));
+            var tipY = Math.max(24, 248 - h);
+            g.strokeStyle = sCols[(h > 110 ? 2 : 0) + (i % 4)];
+            g.lineWidth = 2.6 + (i % 3) * 1.1;
+            g.lineCap = "round";
+            g.beginPath();
+            g.moveTo(bx, 252);
+            g.quadraticCurveTo(bx + spread * 0.42, 248 - h * 0.56, tipX, tipY);
+            g.stroke();
+            if (i % 2 === 0 && h > 48) {
+              g.fillStyle = sCols[(i + 2) % sCols.length];
+              g.save();
+              g.translate(tipX, tipY + 12);
+              g.rotate(spread * 0.018);
+              g.beginPath();
+              g.ellipse(0, 0, 6.5 + (i % 4) * 1.4, 3.4 + (i % 3) * 0.8, 0, 0, Math.PI * 2);
+              g.fill();
+              g.restore();
+            }
+          }
+          for (var k = 0; k < 44; k++) {
+            var ku = (k + 0.5) / 44;
+            var kEnv = Math.sin(ku * Math.PI);
+            var kx = 28 + ku * 200;
+            var ky = 236 - kEnv * (10 + (k % 24));
+            g.fillStyle = sCols[k % 5];
+            g.beginPath();
+            g.ellipse(kx, ky, 9 + kEnv * 7, 5 + kEnv * 4, (k % 5 - 2) * 0.28, 0, Math.PI * 2);
+            g.fill();
+          }
+        });
+        // 4. Furrowed Dark Grey-Brown Tree Bark (eliminates smooth plastic-pipe trunks!)
+        foliageTex.bark = mkTex(128, 256, function (g) {
+          g.fillStyle = "#463d35";
+          g.fillRect(0, 0, 128, 256);
+          for (var x = 0; x < 128; x += 3) {
+            var shade = 52 + Math.round(Math.sin(x * 0.45) * 12 + Math.cos(x * 1.1) * 8);
+            g.fillStyle = "rgb(" + (shade + 8) + "," + shade + "," + Math.max(20, shade - 8) + ")";
+            g.fillRect(x, 0, 3, 256);
+          }
+          for (var fi = 0; fi < 48; fi++) {
+            var fx = (fi * 17 + (fi % 5) * 3) % 126;
+            var fy = (fi * 31) % 240;
+            var fh = 24 + (fi % 5) * 14;
+            g.fillStyle = (fi % 3 === 0) ? "rgba(28,22,17,0.72)" : "rgba(96,88,78,0.34)";
+            g.fillRect(fx, fy, 2 + (fi % 2), fh);
+          }
+        });
+        foliageTex.bark.wrapS = THREE.RepeatWrapping;
+        foliageTex.bark.wrapT = THREE.RepeatWrapping;
+      }
+
+      // Transfer smooth spherical / upward-biased normals onto crossed foliage cards so ZERO back-facing black card seams occur!
+      function applySoftFoliageNormals(geo, cx, cy, cz, upBias) {
+        var pos = geo.attributes.position;
+        var nrm = geo.attributes.normal;
+        var v = new THREE.Vector3();
+        for (var i = 0; i < pos.count; i++) {
+          v.set(
+            pos.getX(i) - cx,
+            (pos.getY(i) - cy) * 1.15 + upBias,
+            pos.getZ(i) - cz
+          ).normalize();
+          nrm.setXYZ(i, v.x, v.y, v.z);
+        }
+        nrm.needsUpdate = true;
+        return geo;
+      }
+
+      // Helper: merge an array of non-indexed BufferGeometries into one single InstancedMesh-ready BufferGeometry!
+      function mergeSimpleGeos(geos) {
+        var totalVerts = 0;
+        var normGeos = geos.map(function (g) {
+          var ng = g.index ? g.toNonIndexed() : g;
+          if (!ng.attributes.normal) ng.computeVertexNormals();
+          totalVerts += ng.attributes.position.count;
+          return ng;
+        });
+        var pos = new Float32Array(totalVerts * 3);
+        var nrm = new Float32Array(totalVerts * 3);
+        var uv  = new Float32Array(totalVerts * 2);
+        var off = 0;
+        normGeos.forEach(function (ng) {
+          var c = ng.attributes.position.count;
+          pos.set(ng.attributes.position.array, off * 3);
+          nrm.set(ng.attributes.normal.array, off * 3);
+          if (ng.attributes.uv) uv.set(ng.attributes.uv.array, off * 2);
+          off += c;
+          ng.dispose();
+        });
+        var out = new THREE.BufferGeometry();
+        out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+        out.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+        out.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+        return out;
+      }
+
+      function makeCardGeo(w, h, px, py, pz, rx, ry, rz) {
+        var g = new THREE.PlaneGeometry(w, h);
+        if (rx) g.rotateX(rx);
+        if (ry) g.rotateY(ry);
+        if (rz) g.rotateZ(rz);
+        g.translate(px, py, pz);
+        return g;
+      }
+
+      function makeBranchGeo(rTop, rBot, len, px, py, pz, rx, ry, rz) {
+        var g = new THREE.CylinderGeometry(rTop, rBot, len, 6);
+        g.translate(0, len * 0.5, 0);
+        if (rx) g.rotateX(rx);
+        if (ry) g.rotateY(ry);
+        if (rz) g.rotateZ(rz);
+        g.translate(px, py, pz);
+        return g;
+      }
+
+      // Coastal Japanese Black Pine (黑松): gnarled leaning forked trunk + 9 layered asymmetric needle-fan cards + smooth canopy normals!
+      function buildJpPineGeos() {
+        var trunk = mergeSimpleGeos([
+          makeBranchGeo(0.14, 0.24, 2.4, 0.0, 0.0, 0.0, 0.05, 0.0, 0.10),
+          makeBranchGeo(0.08, 0.14, 2.1, -0.22, 2.28, 0.10, -0.12, 0.0, -0.30),
+          makeBranchGeo(0.06, 0.11, 1.9, -0.18, 2.08, 0.08, 0.24, 0.4, 0.58),
+          makeBranchGeo(0.05, 0.10, 1.6, -0.14, 1.82, 0.05, -0.42, -0.3, -0.54)
+        ]);
+        var crown = applySoftFoliageNormals(mergeSimpleGeos([
+          makeCardGeo(3.8, 2.3,  0.65, 3.05,  0.12, -0.32,  0.15,  0.08),
+          makeCardGeo(3.5, 2.2,  0.58, 3.00,  0.16,  0.28,  1.25, -0.10),
+          makeCardGeo(3.3, 2.0, -0.88, 2.75, -0.34, -0.26, -0.55, -0.12),
+          makeCardGeo(3.1, 2.0, -0.82, 2.72, -0.28,  0.30,  0.85,  0.10),
+          makeCardGeo(3.5, 2.1,  0.25, 4.18, -0.05, -0.38,  0.40,  0.05),
+          makeCardGeo(3.2, 2.0,  0.20, 4.12,  0.02,  0.34,  1.85, -0.06),
+          makeCardGeo(3.2, 2.6,  0.55, 3.25,  0.10, -1.28,  0.25,  0.04),
+          makeCardGeo(2.8, 2.4, -0.78, 2.95, -0.28, -1.32, -0.45, -0.05),
+          makeCardGeo(2.9, 2.5,  0.18, 4.28,  0.00, -1.36,  0.80,  0.0)
+        ]), 0.05, 3.2, 0.0, 1.35);
+        return { trunk: trunk, crown: crown };
+      }
+
+      // Hong Kong Urban Street Banyan (細葉榕): furrowed dark grey-brown multi-limb trunk + wide spreading leafy canopy + smooth normals!
+      function buildHkBanyanGeos() {
+        var trunk = mergeSimpleGeos([
+          makeBranchGeo(0.20, 0.34, 2.35, 0.0, 0.0, 0.0, 0.02, 0.0, -0.04),
+          makeBranchGeo(0.10, 0.19, 2.25, 0.08, 2.18, 0.02, 0.24, 0.1, -0.46),
+          makeBranchGeo(0.09, 0.18, 2.15, 0.06, 2.15, -0.02, -0.32, 0.0, 0.44),
+          makeBranchGeo(0.08, 0.16, 1.95, 0.04, 2.22, 0.04, 0.40, 0.3, 0.14),
+          makeBranchGeo(0.07, 0.14, 1.75, -0.04, 2.10, -0.04, -0.35, 0.4, -0.28)
+        ]);
+        var crown = applySoftFoliageNormals(mergeSimpleGeos([
+          makeCardGeo(4.9, 3.1,  0.92, 4.00,  0.25,  0.16,  0.20,  0.06),
+          makeCardGeo(4.7, 3.0,  0.86, 3.96,  0.20, -0.18,  1.35, -0.08),
+          makeCardGeo(4.6, 2.9, -0.98, 3.82, -0.30,  0.20, -0.50, -0.06),
+          makeCardGeo(4.5, 2.9, -0.92, 3.78, -0.24, -0.20,  0.90,  0.08),
+          makeCardGeo(4.3, 2.9,  0.12, 4.86,  0.14,  0.24,  0.65,  0.04),
+          makeCardGeo(4.2, 2.8,  0.06, 4.82,  0.10, -0.24,  2.10, -0.05),
+          makeCardGeo(4.6, 4.2,  0.00, 4.42,  0.00, -1.36,  0.30,  0.0),
+          makeCardGeo(3.9, 3.5,  0.75, 4.18, -0.35, -1.24,  1.15,  0.06),
+          makeCardGeo(3.8, 3.4, -0.78, 4.06,  0.38, -1.22, -0.75, -0.06)
+        ]), 0.0, 3.85, 0.0, 1.55);
+        return { trunk: trunk, crown: crown };
+      }
+
+      // Low Irregular Ground Shrub / Wild Coastal Grass Tuft (貼地不規則草叢 — 4 tapered crossed tufts with soft upward normals!)
+      function buildScrubTuftGeo() {
+        return applySoftFoliageNormals(mergeSimpleGeos([
+          makeCardGeo(2.05, 0.90,  0.00, 0.42,  0.00,  0.14,  0.00,  0.04),
+          makeCardGeo(1.95, 0.86,  0.05, 0.40, -0.04, -0.15,  1.05, -0.05),
+          makeCardGeo(1.85, 0.82, -0.06, 0.38,  0.05,  0.16,  2.12,  0.06),
+          makeCardGeo(1.65, 1.45,  0.00, 0.46,  0.00, -1.22,  0.42,  0.00)
+        ]), 0.0, 0.05, 0.0, 1.85);
+      }
+
       function makeCloudPuffTexture() {
         var c = document.createElement("canvas");
         c.width = 256; c.height = 128;
@@ -1517,22 +1989,28 @@
         var g = c.getContext("2d");
         var grad = g.createLinearGradient(0, 0, 0, 256);
         if (mode === "night") {
-          grad.addColorStop(0.0, "#050b16");
-          grad.addColorStop(0.45, "#0d1b33");
-          grad.addColorStop(0.55, "#192d4a");
-          grad.addColorStop(1.0, "#0b1526");
+          // Deep marine twilight blue-grey night sky (#121b2b) — never pitch black so buildings & rails remain legible!
+          grad.addColorStop(0.0, "#0a111f");
+          grad.addColorStop(0.36, "#121b2b");
+          grad.addColorStop(0.53, "#1c2b42");
+          grad.addColorStop(0.70, "#152136");
+          grad.addColorStop(1.0, "#0e1624");
         } else if (mode === "dusk") {
-          grad.addColorStop(0.0, "#2c3b66");
-          grad.addColorStop(0.28, "#6f5d80");
-          grad.addColorStop(0.45, "#cf7c60");
-          grad.addColorStop(0.53, "#e69464");
-          grad.addColorStop(0.62, "#c27a58");
-          grad.addColorStop(1.0, "#5e4a47");
+          // Warm orange-gold sunset horizon (#e89c6c) melting quickly upward into twilight violet-blue (#4b5c82) visible at eye-level!
+          grad.addColorStop(0.00, "#3b4b73");
+          grad.addColorStop(0.28, "#4b5c82");
+          grad.addColorStop(0.39, "#7d6b8a");
+          grad.addColorStop(0.46, "#cc8164");
+          grad.addColorStop(0.515, "#e89c6c");
+          grad.addColorStop(0.62, "#c9815a");
+          grad.addColorStop(1.00, "#503f3e");
         } else if (isRain) {
-          grad.addColorStop(0.0, "#4c6278");
-          grad.addColorStop(0.46, "#7b8f9f");
-          grad.addColorStop(0.56, "#9aa9b5");
-          grad.addColorStop(1.0, "#5e6a73");
+          // Overcast rainy cool slate grey-blue sky (#7f8f9c zenith -> #aab8c2 misty horizon matching FogExp2!)
+          grad.addColorStop(0.00, "#7f8f9c");
+          grad.addColorStop(0.36, "#93a3b0");
+          grad.addColorStop(0.52, "#aab8c2");
+          grad.addColorStop(0.66, "#92a0ab");
+          grad.addColorStop(1.00, "#5c6872");
         } else if (routeId === "jp") {
           // Kamakura overcast soft-light photography gradient: muted coastal grey-blue #b8ccd8 -> soft misty white-grey horizon #dde5ea
           grad.addColorStop(0.0, "#b8ccd8");
@@ -1560,7 +2038,18 @@
             g.fillRect(sx, sy, (si % 3 === 0) ? 2 : 1, (si % 3 === 0) ? 2 : 1);
           }
         } else {
-          var cCol = mode === "dusk" ? "rgba(255,208,170,0.18)" : (routeId === "jp" ? "rgba(246,250,252,0.22)" : "rgba(255,255,255,0.20)");
+          if (mode === "dusk") {
+            // Soft low golden-hour solar horizon glow for metallic skirts & ocean PMREM sunset reflection!
+            var sunGr = g.createRadialGradient(168, 126, 4, 168, 126, 98);
+            sunGr.addColorStop(0.0, "rgba(255,232,184,0.72)");
+            sunGr.addColorStop(0.32, "rgba(255,198,136,0.36)");
+            sunGr.addColorStop(1.0, "rgba(232,156,108,0.0)");
+            g.fillStyle = sunGr;
+            g.beginPath();
+            g.arc(168, 126, 98, 0, Math.PI * 2);
+            g.fill();
+          }
+          var cCol = mode === "dusk" ? "rgba(255,214,172,0.22)" : (routeId === "jp" ? "rgba(246,250,252,0.22)" : "rgba(255,255,255,0.20)");
           g.fillStyle = cCol;
           for (var ci = 0; ci < 24; ci++) {
             var cx = (ci * 79) % 512;
@@ -1721,85 +2210,213 @@
         });
       }
 
+      /* ================= LIGHTWEIGHT DUSK/NIGHT VOLUMETRIC & GLOW TEXTURES ================= */
+      function ensureNightTextures() {
+        if (!headlightBeamTex) {
+          var bc = document.createElement("canvas");
+          bc.width = 64; bc.height = 256;
+          var bg = bc.getContext("2d");
+          var bGrad = bg.createLinearGradient(0, 0, 0, 256);
+          bGrad.addColorStop(0.00, "rgba(255,248,224,0.88)");
+          bGrad.addColorStop(0.18, "rgba(255,242,206,0.44)");
+          bGrad.addColorStop(0.55, "rgba(255,235,190,0.14)");
+          bGrad.addColorStop(1.00, "rgba(255,230,180,0.00)");
+          bg.fillStyle = bGrad;
+          bg.fillRect(0, 0, 64, 256);
+          headlightBeamTex = new THREE.CanvasTexture(bc);
+          headlightBeamTex.encoding = THREE.sRGBEncoding;
+        }
+        if (!headlightPoolTex) {
+          var pc = document.createElement("canvas");
+          pc.width = 128; pc.height = 256;
+          var pg = pc.getContext("2d");
+          pg.clearRect(0, 0, 128, 256);
+          // Twin overlapping warm-white track illumination pool fading smoothly forward along rails
+          [46, 82].forEach(function (cx) {
+            pg.save();
+            pg.translate(cx, 118);
+            pg.scale(0.52, 1.38);
+            var gr = pg.createRadialGradient(0, -34, 4, 0, 0, 86);
+            gr.addColorStop(0.00, "rgba(255,248,222,0.72)");
+            gr.addColorStop(0.32, "rgba(255,240,200,0.40)");
+            gr.addColorStop(0.68, "rgba(255,228,175,0.14)");
+            gr.addColorStop(1.00, "rgba(255,224,165,0.00)");
+            pg.fillStyle = gr;
+            pg.beginPath();
+            pg.arc(0, 0, 86, 0, Math.PI * 2);
+            pg.fill();
+            pg.restore();
+          });
+          headlightPoolTex = new THREE.CanvasTexture(pc);
+          headlightPoolTex.encoding = THREE.sRGBEncoding;
+        }
+        if (!lampGlowTex) {
+          var lc = document.createElement("canvas");
+          lc.width = 128; lc.height = 128;
+          var lg = lc.getContext("2d");
+          var lGr = lg.createRadialGradient(64, 64, 2, 64, 64, 62);
+          lGr.addColorStop(0.00, "rgba(255,248,220,1.00)");
+          lGr.addColorStop(0.18, "rgba(255,224,152,0.72)");
+          lGr.addColorStop(0.48, "rgba(255,194,104,0.24)");
+          lGr.addColorStop(1.00, "rgba(255,175,80,0.00)");
+          lg.fillStyle = lGr;
+          lg.fillRect(0, 0, 128, 128);
+          lampGlowTex = new THREE.CanvasTexture(lc);
+          lampGlowTex.encoding = THREE.sRGBEncoding;
+        }
+        if (!jpHouseEmissiveTex) {
+          // Pixel-aligned warm interior shoji window glow mask matching textures/jp_house_wall.jpg!
+          var jc = document.createElement("canvas");
+          jc.width = 256; jc.height = 256;
+          var jg = jc.getContext("2d");
+          jg.fillStyle = "#000000";
+          jg.fillRect(0, 0, 256, 256);
+          var winRects = [
+            // Row 1 (y 0.078..0.168)
+            [0.016, 0.080, 0.142, 0.086, 1.00], [0.340, 0.080, 0.070, 0.082, 0.00],
+            [0.516, 0.080, 0.142, 0.086, 0.78], [0.840, 0.080, 0.070, 0.082, 0.92],
+            // Row 2 (y 0.326..0.408)
+            [0.090, 0.328, 0.070, 0.080, 0.85], [0.264, 0.328, 0.146, 0.078, 0.96],
+            [0.590, 0.328, 0.070, 0.080, 0.00], [0.764, 0.328, 0.146, 0.078, 0.70],
+            // Row 3 (y 0.578..0.668)
+            [0.016, 0.580, 0.142, 0.086, 0.65], [0.340, 0.580, 0.070, 0.082, 0.88],
+            [0.516, 0.580, 0.142, 0.086, 0.00], [0.840, 0.580, 0.070, 0.082, 0.76],
+            // Row 4 (y 0.826..0.908)
+            [0.090, 0.828, 0.070, 0.080, 0.00], [0.264, 0.828, 0.146, 0.078, 0.90],
+            [0.590, 0.828, 0.070, 0.080, 0.72], [0.764, 0.828, 0.146, 0.078, 0.95]
+          ];
+          winRects.forEach(function (w, idx) {
+            if (w[4] <= 0) return;
+            var rx = w[0] * 256, ry = w[1] * 256, rw = w[2] * 256, rh = w[3] * 256;
+            var gr = jg.createLinearGradient(rx, ry, rx, ry + rh);
+            var warmA = (idx % 2 === 0) ? "rgba(255,212,126," : "rgba(255,196,108,";
+            gr.addColorStop(0.0, warmA + (w[4] * 0.95).toFixed(2) + ")");
+            gr.addColorStop(1.0, warmA + (w[4] * 0.65).toFixed(2) + ")");
+            jg.fillStyle = gr;
+            jg.fillRect(rx, ry, rw, rh);
+            // Subtle dark timber shoji lattice muntins
+            jg.strokeStyle = "rgba(28,20,14,0.65)";
+            jg.lineWidth = 1.2;
+            jg.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+            jg.beginPath();
+            jg.moveTo(rx + rw * 0.5, ry); jg.lineTo(rx + rw * 0.5, ry + rh);
+            jg.moveTo(rx, ry + rh * 0.5); jg.lineTo(rx + rw, ry + rh * 0.5);
+            jg.stroke();
+          });
+          jpHouseEmissiveTex = new THREE.CanvasTexture(jc);
+          jpHouseEmissiveTex.wrapS = THREE.MirroredRepeatWrapping;
+          jpHouseEmissiveTex.wrapT = THREE.MirroredRepeatWrapping;
+        }
+      }
+
       function applyTimeLighting() {
         if (!scene) return;
         var rt = ROUTES[state.routeId];
         var skyHex = state.timeMode === "dusk" ? rt.skyDusk :
                      state.timeMode === "night" ? rt.skyNight : rt.skyDay;
-        if (state.rain && state.timeMode === "day") skyHex = 0x5c7288;
+        if (state.rain && state.timeMode === "day") skyHex = 0xaab8c2;
         scene.background = new THREE.Color(skyHex);
         var isJpDay = (state.routeId === "jp" && state.timeMode === "day" && !state.rain);
-        // Fog color matches Sky Dome horizon seamlessly so distant buildings, Enoshima & Mt. Fuji melt naturally into haze!
+        // Fog color matches Sky Dome horizon seamlessly (rain #aab8c2 cool grey-blue, dusk #e89c6c warm gold, night #121b2b marine twilight)!
         if (isJpDay) {
           scene.fog = new THREE.FogExp2(0xdde5ea, 0.0014);
         } else if (state.timeMode === "day" && !state.rain) {
           scene.fog = new THREE.Fog(0xd6e5f0, 210, 960);
         } else {
-          scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0036 : (state.timeMode === "night" ? 0.0028 : 0.0015));
+          scene.fog = new THREE.FogExp2(skyHex, state.rain ? 0.0024 : (state.timeMode === "night" ? 0.0018 : 0.00145));
         }
         updateSkyAndEnv();
 
+        var isRainDay = (state.rain && state.timeMode === "day");
         if (renderer) {
-          renderer.toneMappingExposure = state.timeMode === "night" ? 0.90 : (state.timeMode === "dusk" ? 0.90 : (isJpDay ? 0.93 : 0.92));
+          renderer.toneMappingExposure = state.timeMode === "night" ? 0.96 : (state.timeMode === "dusk" ? 0.94 : (isRainDay ? 0.90 : (isJpDay ? 0.93 : 0.92)));
         }
         if (hemiLight) {
-          hemiLight.color.setHex(state.timeMode === "night" ? 0x354f75 : (state.timeMode === "dusk" ? 0xf2b98a : (isJpDay ? 0xdde6ec : 0xdcebf7)));
-          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x101824 : (state.timeMode === "dusk" ? 0x3d333b : (isJpDay ? 0x525650 : 0x454a42)));
-          hemiLight.intensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.42 : (isJpDay ? 0.56 : 0.46));
+          hemiLight.color.setHex(state.timeMode === "night" ? 0x46628c : (state.timeMode === "dusk" ? 0xe8a87e : (isRainDay ? 0xb4c4d0 : (isJpDay ? 0xdde6ec : 0xdcebf7))));
+          hemiLight.groundColor.setHex(state.timeMode === "night" ? 0x161f2e : (state.timeMode === "dusk" ? 0x3b3444 : (isRainDay ? 0x3a434a : (isJpDay ? 0x525650 : 0x454a42))));
+          hemiLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 0.44 : (isRainDay ? 0.62 : (isJpDay ? 0.56 : 0.46)));
         }
         if (sunLight) {
-          sunLight.intensity = state.timeMode === "night" ? 0.42 : (state.timeMode === "dusk" ? 1.38 : (isJpDay ? 1.28 : 1.52));
-          sunLight.color.setHex(state.timeMode === "dusk" ? 0xff984f : (state.timeMode === "night" ? 0x86b2f0 : (isJpDay ? 0xfff6ea : 0xfff3de)));
+          // Dusk uses low golden-hour grazing angle & desaturated warm gold (#ffcb8e); rain uses diffused overcast light; night uses cool marine moonlight!
+          sunLight.intensity = state.timeMode === "night" ? 0.58 : (state.timeMode === "dusk" ? 1.55 : (isRainDay ? 0.74 : (isJpDay ? 1.28 : 1.52)));
+          sunLight.color.setHex(state.timeMode === "dusk" ? 0xffcb8e : (state.timeMode === "night" ? 0x90b4e8 : (isRainDay ? 0xdce6f0 : (isJpDay ? 0xfff6ea : 0xfff3de))));
           sunLight.position.set(
-            state.timeMode === "dusk" ? -160 : 120,
-            state.timeMode === "dusk" ? 54 : (state.timeMode === "night" ? 85 : 105),
-            state.timeMode === "dusk" ? 105 : 85
+            state.timeMode === "dusk" ? -185 : (state.timeMode === "night" ? 110 : 120),
+            state.timeMode === "dusk" ? 28 : (state.timeMode === "night" ? 92 : 105),
+            state.timeMode === "dusk" ? 95 : (state.timeMode === "night" ? 78 : 85)
           );
         }
         if (fillLight) {
-          fillLight.intensity = state.timeMode === "night" ? 0.14 : (state.timeMode === "dusk" ? 0.22 : (isJpDay ? 0.24 : 0.18));
-          fillLight.color.setHex(state.timeMode === "dusk" ? 0x6f87b5 : (state.timeMode === "night" ? 0x223859 : (isJpDay ? 0xc8d8e4 : 0xbfd8f0)));
+          fillLight.intensity = state.timeMode === "night" ? 0.22 : (state.timeMode === "dusk" ? 0.24 : (isRainDay ? 0.30 : (isJpDay ? 0.24 : 0.18)));
+          fillLight.color.setHex(state.timeMode === "dusk" ? 0x6a7ca8 : (state.timeMode === "night" ? 0x2b4266 : (isRainDay ? 0x9fb2c2 : (isJpDay ? 0xc8d8e4 : 0xbfd8f0))));
           fillLight.position.set(-110, 75, -95);
+        }
+        // Wet reflective materials: darken absorbed surfaces & drop roughness in rain so wet ground, ballast, asphalt & rails catch overcast sky & headlight glints!
+        var isWet = !!state.rain;
+        if (groundMat) {
+          var baseG = state.season === "winter" ? rt.snowGround :
+                      state.season === "autumn" ? 0xc2ae74 : rt.groundColor;
+          groundMat.color.setHex(baseG);
+          if (isWet) groundMat.color.multiplyScalar(0.72);
+          groundMat.roughness = isWet ? 0.56 : 0.98;
+          groundMat.envMapIntensity = isWet ? 0.28 : 0.06;
+        }
+        for (var wi = 0; wi < wetMaterials.length; wi++) {
+          var wm = wetMaterials[wi];
+          if (!wm || !wm.mat) continue;
+          wm.mat.color.setHex(isWet ? wm.wetHex : wm.dryHex);
+          wm.mat.roughness = isWet ? wm.wetRough : wm.dryRough;
+          if (typeof wm.mat.envMapIntensity === "number") {
+            wm.mat.envMapIntensity = isWet ? wm.wetEnv : wm.dryEnv;
+          }
+        }
+        if (weather && weather.rain && weather.rain.material) {
+          weather.rain.material.color.setHex(state.timeMode === "night" ? 0xa4bcd2 : (state.timeMode === "dusk" ? 0xdecac2 : 0xcddae5));
+          weather.rain.material.opacity = state.timeMode === "night" ? 0.34 : 0.46;
         }
         if (waterMat) {
           waterMat.color.setHex(
-            state.timeMode === "night" ? 0x071524 :
-            (state.timeMode === "dusk" ? 0x16384f : (state.routeId === "jp" ? 0x5f7f8c : 0x133c4a))
+            state.timeMode === "night" ? 0x0d1c2e :
+            (state.timeMode === "dusk" ? 0x263f54 : (state.routeId === "jp" ? 0x5f7f8c : 0x133c4a))
           );
-          waterMat.roughness = state.timeMode === "dusk" ? 0.18 : 0.24;
+          waterMat.roughness = state.timeMode === "dusk" ? 0.16 : 0.24;
         }
         if (jpOceanMat && jpOceanMat.uniforms) {
           var u = jpOceanMat.uniforms;
           if (state.timeMode === "night") {
-            u.uDeepColor.value.setHex(0x091624);
-            u.uMidColor.value.setHex(0x112438);
-            u.uShallowColor.value.setHex(0x193145);
-            u.uSkyColor.value.setHex(0x182b45);
-            u.uSunColor.value.setHex(0x88a8d8);
-            u.uFoamColor.value.setHex(0x7c92a6);
-            u.uWetSandColor.value.setHex(0x202429);
+            u.uDeepColor.value.setHex(0x0c192a);
+            u.uMidColor.value.setHex(0x15283d);
+            u.uShallowColor.value.setHex(0x1e354a);
+            u.uSkyColor.value.setHex(0x1c2b42);
+            u.uSunColor.value.setHex(0x9cbbe6);
+            u.uSunDir.value.set(0.35, 0.50, 0.79).normalize();
+            u.uFoamColor.value.setHex(0x889eb3);
+            u.uWetSandColor.value.setHex(0x232933);
           } else if (state.timeMode === "dusk") {
-            u.uDeepColor.value.setHex(0x243b4d);
-            u.uMidColor.value.setHex(0x3a5669);
-            u.uShallowColor.value.setHex(0x4d6673);
-            u.uSkyColor.value.setHex(0xe29568);
-            u.uSunColor.value.setHex(0xffb06b);
-            u.uFoamColor.value.setHex(0xf2d9c9);
-            u.uWetSandColor.value.setHex(0x524844);
+            u.uDeepColor.value.setHex(0x223247);
+            u.uMidColor.value.setHex(0x354b61);
+            u.uShallowColor.value.setHex(0x4b5e6e);
+            u.uSkyColor.value.setHex(0xe89c6c);
+            u.uSunColor.value.setHex(0xffcb8e);
+            u.uSunDir.value.set(-0.56, 0.16, 0.81).normalize();
+            u.uFoamColor.value.setHex(0xf5decb);
+            u.uWetSandColor.value.setHex(0x554942);
           } else if (state.rain) {
-            u.uDeepColor.value.setHex(0x3c4f59);
-            u.uMidColor.value.setHex(0x4f646e);
-            u.uShallowColor.value.setHex(0x5e727a);
-            u.uSkyColor.value.setHex(0x8899a6);
-            u.uSunColor.value.setHex(0xc8d4de);
-            u.uFoamColor.value.setHex(0xdbe3e8);
-            u.uWetSandColor.value.setHex(0x524e47);
+            u.uDeepColor.value.setHex(0x43535e);
+            u.uMidColor.value.setHex(0x556773);
+            u.uShallowColor.value.setHex(0x667882);
+            u.uSkyColor.value.setHex(0xaab8c2);
+            u.uSunColor.value.setHex(0xd6e1e8);
+            u.uSunDir.value.set(0.42, 0.44, 0.79).normalize();
+            u.uFoamColor.value.setHex(0xe0e8ed);
+            u.uWetSandColor.value.setHex(0x484540);
           } else {
             u.uDeepColor.value.setHex(0x4b6875);
             u.uMidColor.value.setHex(0x5f7f8c);
             u.uShallowColor.value.setHex(0x6e8c95);
             u.uSkyColor.value.setHex(0xdde5ea);
             u.uSunColor.value.setHex(0xfff6e8);
+            u.uSunDir.value.set(0.42, 0.44, 0.79).normalize();
             u.uFoamColor.value.setHex(0xf2f6f8);
             u.uWetSandColor.value.setHex(0x6f695e);
           }
@@ -1807,17 +2424,36 @@
         var isDark = (state.timeMode === "night" || state.timeMode === "dusk");
         for (var i = 0; i < stationLampMats.length; i++) {
           if (stationLampMats[i]) {
-            stationLampMats[i].emissiveIntensity = state.timeMode === "night" ? 2.2 : (state.timeMode === "dusk" ? 1.4 : 0.12);
+            stationLampMats[i].emissiveIntensity = state.timeMode === "night" ? 2.8 : (state.timeMode === "dusk" ? 1.6 : 0.12);
+          }
+        }
+        if (nightGlowSprites) {
+          nightGlowSprites.visible = isDark;
+          if (nightGlowSprites.material) {
+            nightGlowSprites.material.opacity = state.timeMode === "night" ? 0.90 : 0.44;
+          }
+        }
+        if (nightGroundPools) {
+          nightGroundPools.visible = isDark;
+          if (nightGroundPools.material) {
+            nightGroundPools.material.opacity = state.timeMode === "night" ? 0.34 : 0.16;
           }
         }
         for (var j = 0; j < playerLights.length; j++) {
-          if (playerLights[j]) playerLights[j].visible = isDark || state.rain;
+          var pl = playerLights[j];
+          if (!pl) continue;
+          pl.visible = isDark || state.rain;
+          if (pl.material && pl.userData && typeof pl.userData.nightOpacity === "number") {
+            pl.material.opacity = state.timeMode === "night"
+              ? pl.userData.nightOpacity
+              : (state.timeMode === "dusk" ? pl.userData.duskOpacity : pl.userData.duskOpacity * 1.15);
+          }
         }
-        var hlPower = state.timeMode === "night" ? 3.2 : (state.timeMode === "dusk" ? 2.4 : 1.4);
+        var hlPower = state.timeMode === "night" ? 3.8 : (state.timeMode === "dusk" ? 2.6 : (state.rain ? 2.4 : 1.4));
         for (var hi = 0; hi < trainHeadlightMats.length; hi++) {
           if (trainHeadlightMats[hi]) trainHeadlightMats[hi].emissiveIntensity = hlPower;
         }
-        var cabPower = state.timeMode === "night" ? 1.55 : (state.timeMode === "dusk" ? 1.15 : 0.72);
+        var cabPower = state.timeMode === "night" ? 1.85 : (state.timeMode === "dusk" ? 1.25 : 0.72);
         for (var cli = 0; cli < trainCabinLightMats.length; cli++) {
           if (trainCabinLightMats[cli]) trainCabinLightMats[cli].emissiveIntensity = cabPower;
         }
@@ -1825,9 +2461,9 @@
           var bm = bldgMaterials[b];
           if (bm && bm.userData) {
             if (bm.userData.isFacadeEmissive) {
-              bm.emissiveIntensity = state.timeMode === "night" ? 1.35 : (state.timeMode === "dusk" ? 0.62 : 0.0);
+              bm.emissiveIntensity = state.timeMode === "night" ? 1.65 : (state.timeMode === "dusk" ? 0.72 : 0.0);
             } else if (bm.userData.isJpWall) {
-              bm.emissiveIntensity = state.timeMode === "night" ? 0.28 : (state.timeMode === "dusk" ? 0.14 : 0.0);
+              bm.emissiveIntensity = state.timeMode === "night" ? 1.48 : (state.timeMode === "dusk" ? 0.62 : 0.0);
             } else {
               var nextMap = isDark ? bm.userData.nightMap : bm.userData.dayMap;
               if (bm.map !== nextMap) {
@@ -2017,16 +2653,73 @@
           root.add(bSh);
         });
 
-        if (isFront && !isAi) {
-          var beamMat = new THREE.MeshBasicMaterial({
-            color: 0xfff4c2, transparent: true, opacity: 0.13, depthWrite: false, side: THREE.DoubleSide
+        if (isFront) {
+          ensureNightTextures();
+          var isDarkNow = (state.timeMode === "night" || state.timeMode === "dusk" || state.rain);
+          var beamScale = isAi ? 0.72 : 1.0;
+          var isEnodenCar = (carLenHalf > 7);
+          var lampY = isEnodenCar ? 1.06 : 0.90;
+          var lampXs = isEnodenCar ? [-0.70, 0.70] : [-0.76, 0.76];
+          // Soft dual-layer additive volumetric headlight cones (bright inner core + gentle outer halo -> ZERO sharp triangle edges!)
+          lampXs.forEach(function (hx) {
+            [
+              { rad: 1.05, len: 18.5, nOp: 0.14, dOp: 0.06 },
+              { rad: 2.05, len: 21.0, nOp: 0.10, dOp: 0.04 }
+            ].forEach(function (spec) {
+              var coneMat = new THREE.MeshBasicMaterial({
+                color: 0xfff3cc,
+                map: headlightBeamTex,
+                transparent: true,
+                opacity: (state.timeMode === "night" ? spec.nOp : spec.dOp) * beamScale,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false,
+                side: THREE.DoubleSide
+              });
+              var cone = new THREE.Mesh(new THREE.ConeGeometry(spec.rad, spec.len, 16, 1, true), coneMat);
+              cone.rotation.x = -Math.PI / 2 - 0.042;
+              cone.position.set(hx, lampY - 0.04, noseZ + spec.len * 0.5 + 0.06);
+              cone.visible = isDarkNow;
+              cone.userData = { nightOpacity: spec.nOp * beamScale, duskOpacity: spec.dOp * beamScale };
+              root.add(cone);
+              playerLights.push(cone);
+            });
+
+            // Soft additive headlight lens flare halo centered directly on each lamp lens
+            var flareMat = new THREE.MeshBasicMaterial({
+              color: 0xfff6dc,
+              map: lampGlowTex,
+              transparent: true,
+              opacity: (state.timeMode === "night" ? 0.88 : 0.46) * beamScale,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide
+            });
+            var flare = new THREE.Mesh(new THREE.PlaneGeometry(1.18, 1.18), flareMat);
+            flare.position.set(hx, lampY, noseZ + 0.14);
+            flare.visible = isDarkNow;
+            flare.userData = { nightOpacity: 0.88 * beamScale, duskOpacity: 0.46 * beamScale };
+            root.add(flare);
+            playerLights.push(flare);
           });
-          var beam = new THREE.Mesh(new THREE.ConeGeometry(4.2, 26, 12, 1, true), beamMat);
-          beam.rotation.x = -Math.PI / 2;
-          beam.position.set(0, 0.85, noseZ + 13.0);
-          beam.visible = (state.timeMode === "night" || state.timeMode === "dusk" || state.rain);
-          root.add(beam);
-          playerLights.push(beam);
+
+          // Ground-hugging warm-white track illumination pool lighting steel rails & ballast ahead (ZERO extra PointLight!)
+          var poolMat = new THREE.MeshBasicMaterial({
+            color: 0xfff0c4,
+            map: headlightPoolTex,
+            transparent: true,
+            opacity: (state.timeMode === "night" ? 0.68 : 0.24) * beamScale,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            polygonOffset: true,
+            polygonOffsetFactor: -2
+          });
+          var pool = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 25.0), poolMat);
+          pool.rotation.x = -Math.PI / 2;
+          pool.position.set(0, 0.085, noseZ + 12.6);
+          pool.visible = isDarkNow;
+          pool.userData = { nightOpacity: 0.68 * beamScale, duskOpacity: 0.24 * beamScale };
+          root.add(pool);
+          playerLights.push(pool);
         }
         if (!isAi) {
           var xCols = [0xff4d4d, 0xffd166, 0x06d6a0, 0x4cc9f0];
@@ -2210,7 +2903,7 @@
           if (state.routeId === "jp") buildRouteWorld();
         });
         loadOne("tree", "./models/tree.glb", function () {
-          buildRouteWorld();
+          // Procedural instanced pines/banyans are used instead of sphere-cluster trees; keep tree.glb preloaded cleanly.
         });
       }
 
@@ -2218,7 +2911,7 @@
       function buildRouteWorld() {
         if (!scene) return;
         if (routeGroup) {
-          var sharedTexList = [waterBumpTex, groundTex, sandTex, shadowBlobTex];
+          var sharedTexList = [waterBumpTex, groundTex, groundBumpTex, shoulderTex, sandTex, shadowBlobTex, headlightBeamTex, headlightPoolTex, lampGlowTex, jpHouseEmissiveTex, foliageTex.pine, foliageTex.banyan, foliageTex.scrub, foliageTex.bark];
           Object.keys(sceneTex).forEach(function (k) { if (sceneTex[k]) sharedTexList.push(sceneTex[k]); });
           routeGroup.traverse(function (obj) {
             if (obj.userData && obj.userData.isGlbProp) return;
@@ -2243,6 +2936,7 @@
         bldgMaterials = [];
         treeLeavesMats = [];
         stationLampMats = [];
+        wetMaterials = [];
         roadCars = [];
         fumiArms = [];
         fumiLamps = [];
@@ -2251,18 +2945,31 @@
         seagulls = [];
         landmarkAnchors = { fuji: null, torii: null, enoshima: null };
         signalGlyphMesh = null;
+        nightGlowSprites = null;
+        nightGroundPools = null;
+        var lampGlowPositions = [];
+        var lampGroundPositions = [];
+        ensureNightTextures();
 
         buildTrackCurve();
         var rt = ROUTES[state.routeId];
         routeGroup = new THREE.Group();
         scene.add(routeGroup);
 
-        // Ground & Water (deep documentary tones, controlled envMapIntensity so matte never bleaches!)
+        // Ground & Water (deep documentary tones, multi-scale 512px turf/soil/gravel texture + bump, zero plastic sheen!)
         if (!groundTex) groundTex = makeGroundTexture();
+        if (!shoulderTex) shoulderTex = makeBallastShoulderTexture();
         if (!sandTex) sandTex = makeSandTexture();
         if (!shadowBlobTex) shadowBlobTex = makeContactShadowBlob();
+        ensureFoliageTextures();
         groundMat = new THREE.MeshStandardMaterial({
-          color: rt.groundColor, map: groundTex, roughness: 0.96, metalness: 0.0, envMapIntensity: 0.16
+          color: rt.groundColor,
+          map: groundTex,
+          bumpMap: groundBumpTex,
+          bumpScale: 0.042,
+          roughness: 0.98,
+          metalness: 0.0,
+          envMapIntensity: 0.06
         });
         if (!waterBumpTex) waterBumpTex = makeWaterBumpTexture();
         waterMat = new THREE.MeshStandardMaterial({
@@ -2334,6 +3041,9 @@
           var r134Mat = r134Tex
             ? new THREE.MeshStandardMaterial({ color: 0xc8c6c2, map: r134Tex, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.18 })
             : new THREE.MeshLambertMaterial({ color: 0x3f444c });
+          if (r134Mat.isMeshStandardMaterial) {
+            wetMaterials.push({ mat: r134Mat, dryHex: 0xc8c6c2, wetHex: 0x4f545a, dryRough: 0.92, wetRough: 0.30, dryEnv: 0.18, wetEnv: 0.48 });
+          }
           var route134 = new THREE.Mesh(new THREE.PlaneGeometry(1600, 9.5), r134Mat);
           route134.rotation.x = -Math.PI / 2;
           route134.position.set(0, -0.31, 180.0);
@@ -2576,13 +3286,20 @@
         var railJpTopMat = new THREE.MeshStandardMaterial({
           color: 0x7e848c, roughness: 0.28, metalness: 0.78, envMapIntensity: 0.92
         });
+        wetMaterials.push(
+          { mat: railMat, dryHex: 0x3c3f45, wetHex: 0x2c323a, dryRough: 0.36, wetRough: 0.18, dryEnv: 0.42, wetEnv: 1.45 },
+          { mat: railRustWebMat, dryHex: 0x4f3d32, wetHex: 0x362820, dryRough: 0.84, wetRough: 0.36, dryEnv: 0.20, wetEnv: 0.65 },
+          { mat: railJpTopMat, dryHex: 0x7e848c, wetHex: 0x626b75, dryRough: 0.28, wetRough: 0.18, dryEnv: 0.92, wetEnv: 1.55 }
+        );
         var railMatActive = (state.routeId === "jp")
           ? [railRustWebMat, railRustWebMat, railJpTopMat, railRustWebMat, railRustWebMat, railRustWebMat]
           : railMat;
         var bedTex = cloneTiledTex(sceneTex.ballast, state.routeId === "jp" ? 2.6 : 2, state.routeId === "jp" ? 2.6 : 2, true);
+        var bedDryHex = state.routeId === "jp" ? 0x5c5750 : 0x868078;
+        var bedWetHex = state.routeId === "jp" ? 0x312e2a : 0x44423e;
         var bedMat = bedTex
           ? new THREE.MeshStandardMaterial({
-              color: state.routeId === "jp" ? 0x5c5750 : 0x868078,
+              color: bedDryHex,
               map: bedTex,
               bumpMap: bedTex,
               bumpScale: state.routeId === "jp" ? 0.075 : 0.055,
@@ -2591,6 +3308,17 @@
               envMapIntensity: state.routeId === "jp" ? 0.09 : 0.14
             })
           : new THREE.MeshLambertMaterial({ color: state.routeId === "jp" ? 0x3e3a34 : 0x4c4741 });
+        if (bedMat.isMeshStandardMaterial) {
+          wetMaterials.push({
+            mat: bedMat,
+            dryHex: bedDryHex,
+            wetHex: bedWetHex,
+            dryRough: 0.97,
+            wetRough: 0.62,
+            dryEnv: state.routeId === "jp" ? 0.09 : 0.14,
+            wetEnv: 0.22
+          });
+        }
         var poleMat = new THREE.MeshLambertMaterial({ color: 0x353b44 });
         var pierMat = new THREE.MeshStandardMaterial({ color: 0x62605b, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
         var stepCount = 260;
@@ -2608,6 +3336,64 @@
           bed.rotation.y = yaw;
           bed.receiveShadow = true;
           routeGroup.add(bed);
+        }
+
+        // Continuous dark-grey / muddy-brown gravel transition verge softening ballast-to-grass border (1 draw call!)
+        (function buildBallastShoulderRibbon() {
+          var halfW = 6.35; // extends ~2.05m past ±4.3m ballast edge on each side with feathered gravel-to-soil alpha!
+          var segs = stepCount;
+          var posArr = [];
+          var nrmArr = [];
+          var uvArr = [];
+          for (var si = 0; si < segs; si++) {
+            var s0 = (si / segs) * TRACK_LEN;
+            var s1 = ((si + 1) / segs) * TRACK_LEN;
+            var p0 = sampleTrack(s0, 0);
+            var p1 = sampleTrack(s1, 0);
+            // Skip elevated HK bridge spans so shoulder only hugs ground-level embankment!
+            if (p0.pos.y > 0.32 || p1.pos.y > 0.32) continue;
+            var y0 = -0.305, y1 = -0.305;
+            var l0x = p0.pos.x - p0.right.x * halfW, l0z = p0.pos.z - p0.right.z * halfW;
+            var r0x = p0.pos.x + p0.right.x * halfW, r0z = p0.pos.z + p0.right.z * halfW;
+            var l1x = p1.pos.x - p1.right.x * halfW, l1z = p1.pos.z - p1.right.z * halfW;
+            var r1x = p1.pos.x + p1.right.x * halfW, r1z = p1.pos.z + p1.right.z * halfW;
+            var v0 = (s0 / 7.5);
+            var v1 = (s1 / 7.5);
+            // Two triangles (facing upward +Y)
+            posArr.push(
+              l0x, y0, l0z,  r0x, y0, r0z,  r1x, y1, r1z,
+              l0x, y0, l0z,  r1x, y1, r1z,  l1x, y1, l1z
+            );
+            for (var k = 0; k < 6; k++) nrmArr.push(0, 1, 0);
+            uvArr.push(
+              0, v0,  1, v0,  1, v1,
+              0, v0,  1, v1,  0, v1
+            );
+          }
+          if (posArr.length > 0) {
+            var shGeo = new THREE.BufferGeometry();
+            shGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+            shGeo.setAttribute("normal", new THREE.Float32BufferAttribute(nrmArr, 3));
+            shGeo.setAttribute("uv", new THREE.Float32BufferAttribute(uvArr, 2));
+            var shMat = new THREE.MeshLambertMaterial({
+              color: 0xffffff,
+              map: shoulderTex,
+              transparent: true,
+              depthWrite: false,
+              polygonOffset: true,
+              polygonOffsetFactor: -1,
+              polygonOffsetUnits: -1
+            });
+            var shMesh = new THREE.Mesh(shGeo, shMat);
+            shMesh.receiveShadow = true;
+            routeGroup.add(shMesh);
+          }
+        })();
+
+        for (var i = 0; i < stepCount; i++) {
+          var sPos = (i / stepCount) * TRACK_LEN;
+          var sp = sampleTrack(sPos, 0);
+          var yaw = Math.atan2(sp.tan.x, sp.tan.z);
 
           // HK elevated bridge piers & low concrete side parapets
           if (state.routeId === "hk" && sp.pos.y > 0.45) {
@@ -2707,6 +3493,9 @@
           var hkRoadMat = hkRoadTex
             ? new THREE.MeshStandardMaterial({ color: 0xb5b3af, map: hkRoadTex, roughness: 0.93, metalness: 0.0, envMapIntensity: 0.16 })
             : new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+          if (hkRoadMat.isMeshStandardMaterial) {
+            wetMaterials.push({ mat: hkRoadMat, dryHex: 0xb5b3af, wetHex: 0x52575e, dryRough: 0.93, wetRough: 0.30, dryEnv: 0.16, wetEnv: 0.48 });
+          }
           var hkWalkMat = new THREE.MeshStandardMaterial({ color: 0x8d8b84, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.15 });
           var railGuardMat = new THREE.MeshStandardMaterial({ color: 0x2d5e48, roughness: 0.54, metalness: 0.38, envMapIntensity: 0.36 });
           var hkRiverX2 = sampleTrack(rt.bridgeS, 0).pos.x;
@@ -2782,6 +3571,8 @@
               lDummy.position.set(hPos.x, 6.5, hPos.z);
               lDummy.updateMatrix();
               lHeadInst.setMatrixAt(lCnt, lDummy.matrix);
+              lampGlowPositions.push(hPos.x, 6.32, hPos.z);
+              lampGroundPositions.push([hPos.x, -0.27, hPos.z, 6.8]);
               lCnt++;
             }
             lPoleInst.count = lCnt; lPoleInst.instanceMatrix.needsUpdate = true;
@@ -2790,32 +3581,44 @@
           }
         }
 
-        // Instanced Multi-Tone Muted Olive/Forest Roadside Shrubs (organic dark olive/moss tones, preserved across applySeason!)
+        // Instanced Natural Low Ground Shrubs & Wild Grass Tufts (貼地不規則草叢，低飽和度枯綠／暗橄欖綠，零球狀灌木!)
         if (typeof THREE.InstancedMesh === "function") {
-          var shrubCols = [0x2a3f28, 0x203421, 0x384a2d];
-          var shrubGeo = new THREE.IcosahedronGeometry(1.05, 1);
+          // Subtle warm/cool dry-olive tints on our tapered #3d4c36/#4a583f/#556147 scrub texture (no double-darkening!)
+          var shrubTints = [0xffffff, 0xeaece0, 0xf8f6e8];
+          var scrubGeo = buildScrubTuftGeo();
           var hkRivShrub = (state.routeId === "hk") ? sampleTrack(rt.bridgeS, 0).pos.x : 9999;
-          shrubCols.forEach(function (hex, scIdx) {
-            var sMat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
-            sMat.userData = { summerHex: hex };
+          shrubTints.forEach(function (hex, scIdx) {
+            var sMat = new THREE.MeshLambertMaterial({
+              color: hex,
+              map: foliageTex.scrub,
+              alphaTest: 0.38,
+              side: THREE.DoubleSide
+            });
+            sMat.userData = { summerHex: hex, isTexturedFoliage: true };
             treeLeavesMats.push(sMat);
-            var sInst = new THREE.InstancedMesh(shrubGeo, sMat, 75);
+            var sInst = new THREE.InstancedMesh(scrubGeo, sMat, 110);
+            sInst.castShadow = false;
+            sInst.receiveShadow = true;
             var sDum = new THREE.Object3D();
             var sCnt = 0;
-            for (var bi = 0; bi < 75; bi++) {
-              var bs = ((bi * 21.3 + scIdx * 7.1) % TRACK_LEN);
-              if (Math.abs(signedDelta(bs, rt.crossingS)) < 22) continue;
+            for (var bi = 0; bi < 110; bi++) {
+              var bs = ((bi * 14.5 + scIdx * 5.3) % TRACK_LEN);
+              if (Math.abs(signedDelta(bs, rt.crossingS)) < 20) continue;
+              var nearStS = rt.stations.some(function (st) { return Math.abs(signedDelta(bs, st.s)) < 14; });
+              if (nearStS) continue;
               var bSide = ((bi + scIdx) % 2 === 0) ? 1 : -1;
-              var bOff = state.routeId === "hk" ? (bSide > 0 ? 18.8 + (bi % 5) * 1.4 : -10.5 - (bi % 6) * 1.5) : (bSide * (9.2 + (bi % 5) * 1.8));
+              var bOff = state.routeId === "hk"
+                ? (bSide > 0 ? 18.6 + (bi % 6) * 1.3 : -8.6 - (bi % 6) * 1.4)
+                : (bSide > 0 ? 7.2 + (bi % 7) * 1.6 : -6.6 - (bi % 5) * 1.3);
               var bsp = sampleTrack(bs, bOff);
               if (bsp.pos.y > 0.30) continue;
               if (state.routeId === "hk" && Math.abs(bsp.pos.x - hkRivShrub) < 100) continue;
-              if (state.routeId === "jp" && bsp.pos.z > 174) continue;
-              var sx = 0.85 + ((bi * 3) % 5) * 0.22;
-              var sy = 0.55 + (bi % 3) * 0.18;
-              sDum.position.set(bsp.pos.x, sy * 0.55 - 0.35, bsp.pos.z);
-              sDum.rotation.set(0, bi * 0.9, 0);
-              sDum.scale.set(sx, sy, sx * 0.9);
+              if (state.routeId === "jp" && bsp.pos.z > 174.2) continue;
+              var sx = 0.72 + ((bi * 5) % 6) * 0.18;
+              var sy = 0.52 + ((bi * 3) % 5) * 0.14;
+              sDum.position.set(bsp.pos.x, -0.35, bsp.pos.z);
+              sDum.rotation.set(0, (bi * 1.37 + scIdx) % (Math.PI * 2), 0);
+              sDum.scale.set(sx, sy, sx * (0.85 + (bi % 3) * 0.12));
               sDum.updateMatrix();
               sInst.setMatrixAt(sCnt++, sDum.matrix);
             }
@@ -2853,6 +3656,9 @@
         var platMat = platTex
           ? new THREE.MeshStandardMaterial({ color: 0xc2beb6, map: platTex, bumpMap: platTex, bumpScale: 0.032, roughness: 0.90, metalness: 0.0, envMapIntensity: 0.18 })
           : new THREE.MeshLambertMaterial({ color: 0xb0aba2 });
+        if (platMat.isMeshStandardMaterial) {
+          wetMaterials.push({ mat: platMat, dryHex: 0xc2beb6, wetHex: 0x8a8985, dryRough: 0.90, wetRough: 0.34, dryEnv: 0.18, wetEnv: 0.56 });
+        }
         var canopyMat = new THREE.MeshStandardMaterial({
           color: state.routeId === "jp" ? 0x2d453b : 0x344656,
           metalness: 0.35,
@@ -2967,6 +3773,9 @@
               var lamp = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.14, 1.8), lm);
               lamp.position.set(0, 3.45, lz);
               sg.add(lamp);
+              var wLamp = spCenter.pos.clone().addScaledVector(spCenter.tan, lz);
+              lampGlowPositions.push(wLamp.x, spCenter.pos.y + 3.30, wLamp.z);
+              lampGroundPositions.push([wLamp.x, spCenter.pos.y + 0.94, wLamp.z, 4.6]);
             });
 
             if (state.routeId === "hk") {
@@ -3057,6 +3866,8 @@
                 var iLamp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 1.5), lm);
                 iLamp.position.set(0, 3.46, 0);
                 segG.add(iLamp);
+                lampGlowPositions.push(spSeg.pos.x, spSeg.pos.y + 3.32, spSeg.pos.z);
+                lampGroundPositions.push([spSeg.pos.x, spSeg.pos.y + 0.94, spSeg.pos.z, 3.8]);
               }
               if (state.routeId === "hk" && (segIdx === 0 || segIdx === 4)) {
                 var oPost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.15, 8), new THREE.MeshLambertMaterial({ color: 0x3b4450 }));
@@ -3388,18 +4199,20 @@
           var jpTints = [0xe8e3da, 0xdfd9cf, 0xd7d1c8];
           for (var jti = 0; jti < jpTints.length; jti++) {
             var jwMap = cloneTiledTex(sceneTex.jpHouseWall, 1, 1, true);
+            var jEmMap = cloneTiledTex(jpHouseEmissiveTex, 1, 1, false);
             var jpBm = new THREE.MeshStandardMaterial({
               color: jpTints[jti],
               map: jwMap,
               bumpMap: jwMap,
               bumpScale: 0.036,
-              emissive: new THREE.Color(0xffca7a),
+              emissive: new THREE.Color(0xffcf78),
+              emissiveMap: jEmMap,
               emissiveIntensity: 0.0,
               roughness: 0.90,
               metalness: 0.02,
               envMapIntensity: 0.18
             });
-            jpBm.userData = { isJpWall: true, dayMap: jwMap, nightMap: jwMap };
+            jpBm.userData = { isJpWall: true, dayMap: jwMap, nightMap: jEmMap };
             bldgMaterials.push(jpBm);
           }
           var rtTex = cloneTiledTex(sceneTex.jpRoofTile, 2, 2, true);
@@ -3428,18 +4241,53 @@
             ? new THREE.MeshStandardMaterial({ color: 0xbfb5a8, map: jpFenceTex, bumpMap: jpFenceTex, bumpScale: 0.042, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.16 })
             : new THREE.MeshLambertMaterial({ color: 0x6d5844 });
           var jpFencePostMat = new THREE.MeshStandardMaterial({ color: 0x4a3b2e, roughness: 0.92, metalness: 0.0, envMapIntensity: 0.12 });
-          for (var fi = 0; fi < 52; fi++) {
-            var fs = (fi * 30.8) % TRACK_LEN;
-            if (Math.abs(signedDelta(fs, rt.crossingS)) < 22) continue;
-            var nearStF = rt.stations.some(function (st) { return Math.abs(signedDelta(fs, st.s)) < 16; });
-            if (nearStF) continue;
-            var fsp = sampleTrack(fs, -6.2);
-            if (fsp.pos.z > 175) continue;
-            var fMesh = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.05, 11.2), jpFenceMat);
-            fMesh.position.set(fsp.pos.x, fsp.pos.y + 0.42, fsp.pos.z);
-            fMesh.rotation.y = Math.atan2(fsp.tan.x, fsp.tan.z);
-            fMesh.castShadow = true;
-            routeGroup.add(fMesh);
+          // Continuous low weathered-wood Enoden coastal post-and-rail safety fence hugging the ballast verge (ZERO isolated plank slabs!)
+          if (typeof THREE.InstancedMesh === "function") {
+            var railSpan = 4.5;
+            var fenceSlots = Math.floor(TRACK_LEN / railSpan);
+            var fPostGeo = new THREE.BoxGeometry(0.11, 0.84, 0.11);
+            var fRailGeo = new THREE.BoxGeometry(0.065, 0.105, railSpan + 0.16);
+            var fPostInst = new THREE.InstancedMesh(fPostGeo, jpFencePostMat, fenceSlots);
+            var fTopRailInst = new THREE.InstancedMesh(fRailGeo, jpFenceMat, fenceSlots);
+            var fMidRailInst = new THREE.InstancedMesh(fRailGeo, jpFenceMat, fenceSlots);
+            fPostInst.castShadow = false;
+            fTopRailInst.castShadow = false;
+            fMidRailInst.castShadow = false;
+            var fDum = new THREE.Object3D();
+            var pCnt = 0, rCnt = 0;
+            function isValidFenceS(sTest) {
+              if (Math.abs(signedDelta(sTest, rt.crossingS)) < 20) return false;
+              if (Math.abs(signedDelta(sTest, rt.bridgeS + 14)) < 28) return false;
+              if (rt.stations.some(function (st) { return Math.abs(signedDelta(sTest, st.s)) < 16; })) return false;
+              return sampleTrack(sTest, -5.15).pos.z <= 174.0;
+            }
+            for (var fi = 0; fi < fenceSlots; fi++) {
+              var fs = (fi * railSpan) % TRACK_LEN;
+              if (!isValidFenceS(fs)) continue;
+              var fsp = sampleTrack(fs, -5.15);
+              var fYaw = Math.atan2(fsp.tan.x, fsp.tan.z);
+              fDum.position.set(fsp.pos.x, -0.35 + 0.42, fsp.pos.z);
+              fDum.rotation.set(0, fYaw, 0);
+              fDum.updateMatrix();
+              fPostInst.setMatrixAt(pCnt++, fDum.matrix);
+              var fsNext = ((fi + 1) * railSpan) % TRACK_LEN;
+              if (isValidFenceS(fsNext)) {
+                var fspMid = sampleTrack(fs + railSpan * 0.5, -5.15);
+                var fMidYaw = Math.atan2(fspMid.tan.x, fspMid.tan.z);
+                fDum.position.set(fspMid.pos.x, -0.35 + 0.68, fspMid.pos.z);
+                fDum.rotation.set(0, fMidYaw, 0);
+                fDum.updateMatrix();
+                fTopRailInst.setMatrixAt(rCnt, fDum.matrix);
+                fDum.position.set(fspMid.pos.x, -0.35 + 0.34, fspMid.pos.z);
+                fDum.updateMatrix();
+                fMidRailInst.setMatrixAt(rCnt, fDum.matrix);
+                rCnt++;
+              }
+            }
+            fPostInst.count = pCnt; fPostInst.instanceMatrix.needsUpdate = true;
+            fTopRailInst.count = rCnt; fTopRailInst.instanceMatrix.needsUpdate = true;
+            fMidRailInst.count = rCnt; fMidRailInst.instanceMatrix.needsUpdate = true;
+            routeGroup.add(fPostInst, fTopRailInst, fMidRailInst);
           }
 
           // North-side Japanese concrete utility / streetlight poles (staggered along mountain side, clear of bridge cam!)
@@ -3476,6 +4324,8 @@
               jpPDum.position.set(pSp.pos.x, 5.85, pSp.pos.z);
               jpPDum.updateMatrix();
               jpLampInst.setMatrixAt(jpPCnt, jpPDum.matrix);
+              lampGlowPositions.push(pSp.pos.x, 5.68, pSp.pos.z);
+              lampGroundPositions.push([pSp.pos.x, -0.27, pSp.pos.z, 6.2]);
               jpPCnt++;
             }
             jpPoleInst.count = jpPCnt; jpPoleInst.instanceMatrix.needsUpdate = true;
@@ -3483,53 +4333,61 @@
             jpLampInst.count = jpPCnt; jpLampInst.instanceMatrix.needsUpdate = true;
             routeGroup.add(jpPoleInst, jpCrossInst, jpLampInst);
 
-            // Instanced Japanese Coastal Black Pines (小型黑松 — layered organic cloud pads in deep muted olive/moss pine green!)
-            var pineN = 96;
-            var pineTrunkInst = new THREE.InstancedMesh(
-              new THREE.CylinderGeometry(0.13, 0.23, 3.1, 6),
-              new THREE.MeshStandardMaterial({ color: 0x443325, roughness: 0.95, metalness: 0.0, envMapIntensity: 0.08 }),
-              pineN
-            );
-            var pineCrownMat1 = new THREE.MeshStandardMaterial({ color: 0x223624, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
-            pineCrownMat1.userData = { summerHex: 0x223624 };
-            var pineCrownMat2 = new THREE.MeshStandardMaterial({ color: 0x2f442c, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.08 });
-            pineCrownMat2.userData = { summerHex: 0x2f442c };
-            treeLeavesMats.push(pineCrownMat1, pineCrownMat2);
-            var pineTier1Inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.55, 1), pineCrownMat1, pineN);
-            var pineTier2Inst = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.18, 1), pineCrownMat2, pineN);
+            // Instanced Japanese Coastal Black Pines (日本海岸黑松 — gnarled bark trunk + layered needle fans + soft canopy normals!)
+            var pineGeos = buildJpPineGeos();
+            var pineN = 128;
+            var pineTrunkMat = new THREE.MeshLambertMaterial({ color: 0xa48e7b, map: foliageTex.bark });
+            var pineCrownMat = new THREE.MeshLambertMaterial({
+              color: 0xffffff,
+              map: foliageTex.pine,
+              alphaTest: 0.36,
+              side: THREE.DoubleSide
+            });
+            pineCrownMat.userData = { summerHex: 0xffffff, isTexturedFoliage: true };
+            treeLeavesMats.push(pineCrownMat);
+            var treeShadowMat = new THREE.MeshBasicMaterial({
+              map: shadowBlobTex, transparent: true, opacity: 0.42, depthWrite: false
+            });
+            var treeShadowGeo = new THREE.PlaneGeometry(4.4, 4.4);
+            treeShadowGeo.rotateX(-Math.PI / 2);
+
+            var pineTrunkInst = new THREE.InstancedMesh(pineGeos.trunk, pineTrunkMat, pineN);
+            var pineCrownInst = new THREE.InstancedMesh(pineGeos.crown, pineCrownMat, pineN);
+            var pineShadInst  = new THREE.InstancedMesh(treeShadowGeo, treeShadowMat, pineN);
+            pineTrunkInst.castShadow = false;
+            pineCrownInst.castShadow = false;
             var pnDum = new THREE.Object3D();
             var pnCnt = 0;
             for (var pni = 0; pni < pineN; pni++) {
-              var pns = (pni * 16.65 + (pni % 5) * 2.3) % TRACK_LEN;
+              var pns = (pni * 12.5 + (pni % 5) * 2.1) % TRACK_LEN;
               if (Math.abs(signedDelta(pns, rt.crossingS)) < 20) continue;
               if (Math.abs(signedDelta(pns, rt.bridgeS + 14)) < 24) continue;
-              var pnDist = 11.5 + ((pni * 7) % 28);
+              var nearStPn = rt.stations.some(function (st) { return Math.abs(signedDelta(pns, st.s)) < 16; });
+              if (nearStPn) continue;
+              var pnDist = 10.5 + ((pni * 11) % 36);
               var cN1 = sampleTrack(pns, pnDist);
               var cN2 = sampleTrack(pns, -pnDist);
               var pnSp = (cN1.pos.z < cN2.pos.z) ? cN1 : cN2;
-              if (pnSp.pos.z > 165) continue;
-              var pSc = 0.76 + ((pni * 13) % 7) * 0.11;
-              var pRot = (pni * 1.37) % (Math.PI * 2);
-              pnDum.position.set(pnSp.pos.x, 1.25 * pSc - 0.35, pnSp.pos.z);
-              pnDum.rotation.set(0, pRot, Math.sin(pni) * 0.06);
-              pnDum.scale.set(pSc, pSc, pSc);
+              if (pnSp.pos.z > 167) continue;
+              var pSc = 0.80 + ((pni * 13) % 7) * 0.11;
+              var pRot = (pni * 1.61) % (Math.PI * 2);
+              pnDum.position.set(pnSp.pos.x, -0.35, pnSp.pos.z);
+              pnDum.rotation.set(0, pRot, Math.sin(pni * 1.9) * 0.05);
+              pnDum.scale.set(pSc, pSc * (0.90 + (pni % 3) * 0.10), pSc);
               pnDum.updateMatrix();
               pineTrunkInst.setMatrixAt(pnCnt, pnDum.matrix);
-              pnDum.position.set(pnSp.pos.x + Math.cos(pRot) * 0.35, 2.75 * pSc - 0.35, pnSp.pos.z + Math.sin(pRot) * 0.35);
-              pnDum.rotation.set(0, pRot, 0);
-              pnDum.scale.set(pSc * 1.22, pSc * 0.56, pSc * 1.08);
+              pineCrownInst.setMatrixAt(pnCnt, pnDum.matrix);
+              pnDum.position.set(pnSp.pos.x, -0.31, pnSp.pos.z);
+              pnDum.rotation.set(0, 0, 0);
+              pnDum.scale.set(pSc * 1.05, 1, pSc * 1.05);
               pnDum.updateMatrix();
-              pineTier1Inst.setMatrixAt(pnCnt, pnDum.matrix);
-              pnDum.position.set(pnSp.pos.x - Math.cos(pRot) * 0.28, 3.65 * pSc - 0.35, pnSp.pos.z - Math.sin(pRot) * 0.28);
-              pnDum.scale.set(pSc * 1.04, pSc * 0.52, pSc * 0.98);
-              pnDum.updateMatrix();
-              pineTier2Inst.setMatrixAt(pnCnt, pnDum.matrix);
+              pineShadInst.setMatrixAt(pnCnt, pnDum.matrix);
               pnCnt++;
             }
             pineTrunkInst.count = pnCnt; pineTrunkInst.instanceMatrix.needsUpdate = true;
-            pineTier1Inst.count = pnCnt; pineTier1Inst.instanceMatrix.needsUpdate = true;
-            pineTier2Inst.count = pnCnt; pineTier2Inst.instanceMatrix.needsUpdate = true;
-            routeGroup.add(pineTrunkInst, pineTier1Inst, pineTier2Inst);
+            pineCrownInst.count = pnCnt; pineCrownInst.instanceMatrix.needsUpdate = true;
+            pineShadInst.count  = pnCnt; pineShadInst.instanceMatrix.needsUpdate  = true;
+            routeGroup.add(pineTrunkInst, pineCrownInst, pineShadInst);
           }
 
           // Organic Staggered North-Side Kamakura Timber Village Clusters (错落日式木屋 + 切妻/寄棟瓦頂 + 木圍欄!)
@@ -3683,34 +4541,65 @@
               bGrp.rotation.y = Math.atan2(bp.tan.x, bp.tan.z);
               routeGroup.add(bGrp);
             }
-          } else {
-            var tg;
-            if (glbTemplates.tree) {
-              tg = glbTemplates.tree.clone(true);
-              tg.traverse(function (n) {
-                n.userData = n.userData || {};
-                n.userData.isGlbProp = true;
-                if (n.isMesh) {
-                  n.castShadow = true;
-                  if (n.material && (n.material.name || "").toLowerCase() === "foliage") {
-                    n.material = leafMat;
-                  }
-                }
-              });
-              var sc = 0.85 + (j % 4) * 0.18;
-              tg.scale.set(sc, sc, sc);
-              tg.rotation.y = (j * 1.7) % (Math.PI * 2);
-            } else {
-              tg = new THREE.Group();
-              var tr = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.42, 3.2, 7), trunkMat);
-              tr.position.y = 1.6;
-              var crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.4 + (j % 3) * 0.5, 0), leafMat);
-              crown.position.y = 4.2;
-              tg.add(tr, crown);
-            }
-            tg.position.set(bp.pos.x, -0.35, bp.pos.z);
-            routeGroup.add(tg);
           }
+        }
+
+        // Instanced Hong Kong Street Banyan / Urban Trees (細葉榕層次樹冠＋深灰褐分叉樹幹＋貼地柔邊陰影，零圓球波板糖樹!)
+        if (state.routeId === "hk" && typeof THREE.InstancedMesh === "function") {
+          var banGeos = buildHkBanyanGeos();
+          var hkTreeN = 104;
+          var hkTrunkMat = new THREE.MeshLambertMaterial({ color: 0x8d857b, map: foliageTex.bark });
+          var hkCrownMat = new THREE.MeshLambertMaterial({
+            color: 0xf6f9f4,
+            map: foliageTex.banyan,
+            alphaTest: 0.36,
+            side: THREE.DoubleSide
+          });
+          hkCrownMat.userData = { summerHex: 0xf6f9f4, isTexturedFoliage: true };
+          treeLeavesMats.push(hkCrownMat);
+          var hkShadMat = new THREE.MeshBasicMaterial({
+            map: shadowBlobTex, transparent: true, opacity: 0.46, depthWrite: false
+          });
+          var hkShadGeo = new THREE.PlaneGeometry(5.6, 5.6);
+          hkShadGeo.rotateX(-Math.PI / 2);
+
+          var hkTrunkInst = new THREE.InstancedMesh(banGeos.trunk, hkTrunkMat, hkTreeN);
+          var hkCrownInst = new THREE.InstancedMesh(banGeos.crown, hkCrownMat, hkTreeN);
+          var hkShadInst  = new THREE.InstancedMesh(hkShadGeo, hkShadMat, hkTreeN);
+          hkTrunkInst.castShadow = false;
+          hkCrownInst.castShadow = false;
+          var hkRivT = sampleTrack(rt.bridgeS, 0).pos.x;
+          var hTDum = new THREE.Object3D();
+          var hTCnt = 0;
+          for (var hti2 = 0; hti2 < hkTreeN; hti2++) {
+            var hts = (hti2 * 15.38 + (hti2 % 4) * 2.7) % TRACK_LEN;
+            if (Math.abs(signedDelta(hts, rt.crossingS)) < 22) continue;
+            var nearStH2 = rt.stations.some(function (st) { return Math.abs(signedDelta(hts, st.s)) < 16; });
+            var hSide = (hti2 % 2 === 0) ? 1 : -1;
+            if (hSide < 0 && nearStH2) continue;
+            // Place nicely along the HK urban sidewalk & outer housing estate edges (never inside river or on road!)
+            var hOff = hSide > 0 ? (17.2 + (hti2 % 4) * 2.4) : (-10.2 - (hti2 % 5) * 2.8);
+            var hSp2 = sampleTrack(hts, hOff);
+            if (hSp2.pos.y > 0.35 || Math.abs(hSp2.pos.x - hkRivT) < 102) continue;
+            var hSc = 0.85 + ((hti2 * 7) % 6) * 0.12;
+            var hRot = (hti2 * 1.93) % (Math.PI * 2);
+            hTDum.position.set(hSp2.pos.x, -0.35, hSp2.pos.z);
+            hTDum.rotation.set(0, hRot, 0);
+            hTDum.scale.set(hSc, hSc * (0.92 + (hti2 % 3) * 0.08), hSc);
+            hTDum.updateMatrix();
+            hkTrunkInst.setMatrixAt(hTCnt, hTDum.matrix);
+            hkCrownInst.setMatrixAt(hTCnt, hTDum.matrix);
+            hTDum.position.set(hSp2.pos.x, -0.30, hSp2.pos.z);
+            hTDum.rotation.set(0, 0, 0);
+            hTDum.scale.set(hSc * 1.08, 1, hSc * 1.08);
+            hTDum.updateMatrix();
+            hkShadInst.setMatrixAt(hTCnt, hTDum.matrix);
+            hTCnt++;
+          }
+          hkTrunkInst.count = hTCnt; hkTrunkInst.instanceMatrix.needsUpdate = true;
+          hkCrownInst.count = hTCnt; hkCrownInst.instanceMatrix.needsUpdate = true;
+          hkShadInst.count  = hTCnt; hkShadInst.instanceMatrix.needsUpdate  = true;
+          routeGroup.add(hkTrunkInst, hkCrownInst, hkShadInst);
         }
 
         // Second-tier distant Hong Kong public housing skyline clusters (eliminates lone solitary tower feel!)
@@ -3733,6 +4622,49 @@
             dbMesh.rotation.y = Math.atan2(dp.tan.x, dp.tan.z) + (dk % 3) * 0.12;
             routeGroup.add(dbMesh);
           }
+        }
+
+        // Single-draw-call additive warm-yellow glow sprites & ground light pools for ALL streetlights & platform canopy lamps (ZERO extra PointLights!)
+        if (lampGlowPositions.length > 0) {
+          var glowGeo = new THREE.BufferGeometry();
+          glowGeo.setAttribute("position", new THREE.Float32BufferAttribute(lampGlowPositions, 3));
+          var glowMat = new THREE.PointsMaterial({
+            color: 0xffd993,
+            map: lampGlowTex,
+            size: 5.2,
+            sizeAttenuation: true,
+            transparent: true,
+            opacity: 0.88,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          nightGlowSprites = new THREE.Points(glowGeo, glowMat);
+          nightGlowSprites.visible = (state.timeMode === "night" || state.timeMode === "dusk");
+          routeGroup.add(nightGlowSprites);
+        }
+        if (lampGroundPositions.length > 0 && typeof THREE.InstancedMesh === "function") {
+          var pGeo = new THREE.PlaneGeometry(1, 1);
+          pGeo.rotateX(-Math.PI / 2);
+          var pMat = new THREE.MeshBasicMaterial({
+            color: 0xffcb78,
+            map: lampGlowTex,
+            transparent: true,
+            opacity: 0.34,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          });
+          nightGroundPools = new THREE.InstancedMesh(pGeo, pMat, lampGroundPositions.length);
+          var gDum = new THREE.Object3D();
+          for (var gi3 = 0; gi3 < lampGroundPositions.length; gi3++) {
+            var gp = lampGroundPositions[gi3];
+            gDum.position.set(gp[0], gp[1], gp[2]);
+            gDum.scale.set(gp[3], 1, gp[3]);
+            gDum.updateMatrix();
+            nightGroundPools.setMatrixAt(gi3, gDum.matrix);
+          }
+          nightGroundPools.instanceMatrix.needsUpdate = true;
+          nightGroundPools.visible = (state.timeMode === "night" || state.timeMode === "dusk");
+          routeGroup.add(nightGroundPools);
         }
 
         // Safely apply season/weather AFTER routeGroup & weather particles exist!
@@ -4935,17 +5867,46 @@
             showToast("✨ 會車瞬間！(+40 分)", 2000);
           }
 
-          // Weather particles animation (null-safe!)
+          // Weather particles animation (null-safe; supports slanted rain LineSegments following camera!)
           ["spring", "autumn", "winter", "rain"].forEach(function (wk) {
             var pts = weather[wk];
             if (!pts || !pts.visible) return;
             var sp = weatherData[wk];
             var attr = pts.geometry.attributes.position;
             var arr = attr.array;
-            for (var i = 0; i < arr.length; i += 3) {
-              arr[i + 1] -= sp.speedY * dt;
-              if (wk !== "rain") arr[i] += Math.sin(now * 0.001 + i) * 1.4 * dt;
-              if (arr[i + 1] < -1) arr[i + 1] = 42;
+            if (sp.isLines) {
+              var halfS = sp.spread * 0.5;
+              var meta = sp.meta;
+              var dy = sp.speedY * dt;
+              var dx = sp.speedX * dt;
+              for (var ri = 0; ri < sp.count; ri++) {
+                var off = ri * 6;
+                var bx = arr[off] - dx;
+                var by = arr[off + 1] - dy;
+                var bz = arr[off + 2];
+                if (by < -1.0) {
+                  by += sp.height + 1.0;
+                  bx = (Math.random() - 0.5) * sp.spread;
+                  bz = (Math.random() - 0.5) * sp.spread;
+                } else if (bx < -halfS) {
+                  bx += sp.spread;
+                }
+                var len = meta[ri * 3];
+                var wx = meta[ri * 3 + 1];
+                var wz = meta[ri * 3 + 2];
+                arr[off]     = bx;
+                arr[off + 1] = by;
+                arr[off + 2] = bz;
+                arr[off + 3] = bx + wx;
+                arr[off + 4] = by + len;
+                arr[off + 5] = bz + wz;
+              }
+            } else {
+              for (var i = 0; i < arr.length; i += 3) {
+                arr[i + 1] -= sp.speedY * dt;
+                arr[i] += Math.sin(now * 0.001 + i) * 1.4 * dt;
+                if (arr[i + 1] < -1) arr[i + 1] = 42;
+              }
             }
             attr.needsUpdate = true;
             var center = camera.position;
