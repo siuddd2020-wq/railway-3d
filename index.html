@@ -1076,10 +1076,18 @@
       var hemiLight = null, sunLight = null, fillLight = null;
       var skyDome = null, skyDomeMat = null, cloudGroup = null, pmremGen = null, envRT = null;
       var routeGroup = null;
-      var groundMat = null, groundTex = null, groundBumpTex = null, shoulderTex = null, sandTex = null, shadowBlobTex = null;
+      var groundMat = null, groundTex = null, groundSnowTex = null, groundBumpTex = null, shoulderTex = null, sandTex = null, shadowBlobTex = null;
       var headlightBeamTex = null, headlightPoolTex = null, lampGlowTex = null, jpHouseEmissiveTex = null;
       var nightGlowSprites = null, nightGroundPools = null;
-      var foliageTex = { pine: null, banyan: null, scrub: null, bark: null };
+      var foliageTex = {
+        pine: null, pine_spring: null, pine_autumn: null, pine_winter: null,
+        banyan: null, banyan_spring: null, banyan_autumn: null, banyan_winter: null,
+        scrub: null, scrub_spring: null, scrub_autumn: null, scrub_winter: null,
+        bark: null
+      };
+      var seasonTex = { petal: null, maple: null, snow: null };
+      var fujiMat = null;
+      var snowMaterials = [];
       var waterMat = null, jpOceanMat = null, waterBumpTex = null, shoreFoamMesh = null, wetSandTex = null;
       var fumiArms = [], fumiLamps = [];
       var stationPassengers = [], coastalCars = [], seagulls = [], glbDoorLeaves = [], trainCabinLightMats = [];
@@ -1267,36 +1275,152 @@
         return new THREE.CanvasTexture(c);
       }
 
-      /* ================= BUILD WEATHER PARTICLES (SAFE & LIGHTWEIGHT) ================= */
-      function buildWeatherParticles() {
-        var specs = [
-          { key: "spring", count: 220, color: 0xffa6c9, size: 0.9, spread: 130, speedY: 3.5 },
-          { key: "autumn", count: 180, color: 0xe67e22, size: 0.85, spread: 130, speedY: 4.0 },
-          { key: "winter", count: 260, color: 0xffffff, size: 0.78, spread: 130, speedY: 5.5 }
-        ];
-        specs.forEach(function (sp) {
-          var geo = new THREE.BufferGeometry();
-          var pos = new Float32Array(sp.count * 3);
-          for (var i = 0; i < sp.count; i++) {
-            pos[i * 3]     = (Math.random() - 0.5) * sp.spread;
-            pos[i * 3 + 1] = Math.random() * 44;
-            pos[i * 3 + 2] = (Math.random() - 0.5) * sp.spread;
-          }
-          geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-          var mat = new THREE.PointsMaterial({
-            color: sp.color,
-            size: sp.size,
-            transparent: true,
-            opacity: 0.92,
-            depthWrite: false
-          });
-          var pts = new THREE.Points(geo, mat);
-          pts.visible = false;
-          pts.frustumCulled = false;
-          scene.add(pts);
-          weather[sp.key] = pts;
-          weatherData[sp.key] = sp;
+      /* ================= PROCEDURAL 4-SEASON PARTICLE SPRITE TEXTURES (PETAL / MAPLE / SNOWFLAKE) ================= */
+      function ensureSeasonTextures() {
+        if (seasonTex.petal && seasonTex.maple && seasonTex.snow) return;
+        function mkSprite(drawFn) {
+          var c = document.createElement("canvas");
+          c.width = 64; c.height = 64;
+          var g = c.getContext("2d");
+          g.clearRect(0, 0, 64, 64);
+          drawFn(g);
+          var t = new THREE.CanvasTexture(c);
+          t.encoding = THREE.sRGBEncoding;
+          t.needsUpdate = true;
+          return t;
+        }
+        // 1. Soft notched Sakura petal (春櫻花瓣)
+        seasonTex.petal = mkSprite(function (g) {
+          var gr = g.createRadialGradient(32, 30, 4, 32, 32, 26);
+          gr.addColorStop(0.0, "rgba(255,248,250,0.98)");
+          gr.addColorStop(0.55, "rgba(255,214,224,0.94)");
+          gr.addColorStop(1.0, "rgba(255,173,194,0.82)");
+          g.fillStyle = gr;
+          g.beginPath();
+          g.moveTo(32, 56);
+          g.bezierCurveTo(10, 46, 8, 16, 25, 10);
+          g.quadraticCurveTo(32, 18, 32, 17);
+          g.quadraticCurveTo(32, 18, 39, 10);
+          g.bezierCurveTo(56, 16, 54, 46, 32, 56);
+          g.closePath();
+          g.fill();
         });
+        // 2. Crisp 5-lobed Japanese Momiji Maple Leaf (秋楓葉 — white-tinted base multiplied by per-instance crimson/orange/gold!)
+        seasonTex.maple = mkSprite(function (g) {
+          g.fillStyle = "#ffffff";
+          g.beginPath();
+          var pts = [
+            [32, 52], [29, 44], [14, 48], [19, 37], [6, 30], [19, 25],
+            [15, 11], [27, 19], [32, 5], [37, 19], [49, 11], [45, 25],
+            [58, 30], [45, 37], [50, 48], [35, 44]
+          ];
+          g.moveTo(pts[0][0], pts[0][1]);
+          for (var i = 1; i < pts.length; i++) g.lineTo(pts[i][0], pts[i][1]);
+          g.closePath();
+          g.fill();
+          // Tiny stem + subtle leaf veins
+          g.strokeStyle = "rgba(180,145,115,0.85)";
+          g.lineWidth = 2.0;
+          g.beginPath();
+          g.moveTo(32, 50); g.lineTo(32, 60);
+          g.moveTo(32, 42); g.lineTo(32, 14);
+          g.moveTo(32, 36); g.lineTo(14, 28);
+          g.moveTo(32, 36); g.lineTo(50, 28);
+          g.stroke();
+        });
+        // 3. Soft feathery crystalline Snowflake (冬雪花)
+        seasonTex.snow = mkSprite(function (g) {
+          var gr = g.createRadialGradient(32, 32, 2, 32, 32, 28);
+          gr.addColorStop(0.00, "rgba(255,255,255,0.98)");
+          gr.addColorStop(0.35, "rgba(244,250,255,0.82)");
+          gr.addColorStop(0.72, "rgba(225,238,250,0.34)");
+          gr.addColorStop(1.00, "rgba(220,235,248,0.00)");
+          g.fillStyle = gr;
+          g.beginPath();
+          g.arc(32, 32, 28, 0, Math.PI * 2);
+          g.fill();
+          // Delicate 6-arm crystal shimmer inside soft glow
+          g.strokeStyle = "rgba(255,255,255,0.68)";
+          g.lineWidth = 1.6;
+          g.lineCap = "round";
+          for (var a = 0; a < 6; a++) {
+            var ang = (a / 6) * Math.PI * 2;
+            g.beginPath();
+            g.moveTo(32, 32);
+            g.lineTo(32 + Math.cos(ang) * 20, 32 + Math.sin(ang) * 20);
+            g.stroke();
+          }
+        });
+      }
+
+      /* ================= BUILD WEATHER PARTICLES (3D TUMBLING PETALS/LEAVES, MULTI-SIZE SNOW & SLANTED RAIN!) ================= */
+      function buildWeatherParticles() {
+        ensureSeasonTextures();
+        var dummyW = new THREE.Object3D();
+        var colTmp = new THREE.Color();
+
+        function makeSeasonalInstanced(key, count, tex, quadW, quadH, paletteHexes, spread, height, speedY, swayAmp, spinSpeed, isBillboard) {
+          var geo = new THREE.PlaneGeometry(quadW, quadH);
+          var mat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            map: tex,
+            transparent: true,
+            opacity: key === "winter" ? 0.90 : 0.94,
+            depthWrite: false,
+            side: THREE.DoubleSide
+          });
+          var inst = new THREE.InstancedMesh(geo, mat, count);
+          inst.visible = false;
+          inst.frustumCulled = false;
+          // Store per-particle [x, y, z, scale, phase, rx, ry, rz]
+          var data = new Float32Array(count * 8);
+          for (var i = 0; i < count; i++) {
+            var px = (Math.random() - 0.5) * spread;
+            var py = Math.random() * height;
+            var pz = (Math.random() - 0.5) * spread;
+            var sc = key === "winter" ? (0.55 + Math.random() * 1.15) : (0.68 + Math.random() * 0.92);
+            var ph = Math.random() * Math.PI * 2;
+            var rx = Math.random() * Math.PI * 2;
+            var ry = Math.random() * Math.PI * 2;
+            var rz = Math.random() * Math.PI * 2;
+            var o = i * 8;
+            data[o] = px; data[o + 1] = py; data[o + 2] = pz; data[o + 3] = sc;
+            data[o + 4] = ph; data[o + 5] = rx; data[o + 6] = ry; data[o + 7] = rz;
+            dummyW.position.set(px, py, pz);
+            dummyW.rotation.set(rx, ry, rz);
+            dummyW.scale.set(sc, sc, sc);
+            dummyW.updateMatrix();
+            inst.setMatrixAt(i, dummyW.matrix);
+            if (typeof inst.setColorAt === "function") {
+              colTmp.setHex(paletteHexes[i % paletteHexes.length]);
+              inst.setColorAt(i, colTmp);
+            }
+          }
+          inst.instanceMatrix.needsUpdate = true;
+          if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
+          scene.add(inst);
+          weather[key] = inst;
+          weatherData[key] = {
+            key: key,
+            isInstanced: true,
+            isBillboard: !!isBillboard,
+            count: count,
+            spread: spread,
+            height: height,
+            speedY: speedY,
+            swayAmp: swayAmp,
+            spinSpeed: spinSpeed,
+            data: data,
+            dummy: new THREE.Object3D()
+          };
+        }
+
+        // Spring Sakura: 420 fluttering 3D pink petals (#ffd6e0 / #ffadc2 / #ffeaf0)
+        makeSeasonalInstanced("spring", 420, seasonTex.petal, 0.34, 0.26, [0xffd6e0, 0xffadc2, 0xffeef2, 0xf7b9cc], 62, 26, 2.35, 2.4, 2.2, false);
+        // Autumn Maple: 380 tumbling 3D momiji leaves (#d64933 / #e8871e / #f2c14e)
+        makeSeasonalInstanced("autumn", 380, seasonTex.maple, 0.44, 0.44, [0xd64933, 0xe8871e, 0xf2c14e, 0xc43c29, 0xdf9928], 64, 28, 3.10, 2.7, 2.6, false);
+        // Winter Snow: 460 multi-size soft camera-facing snowflakes drifting slowly
+        makeSeasonalInstanced("winter", 460, seasonTex.snow, 0.30, 0.30, [0xffffff, 0xf2f7fc, 0xe4eff9], 64, 28, 2.65, 1.5, 0.0, true);
 
         // Lightweight slanted rain streak LineSegments (780 streaks in 1 draw call, following camera cleanly!)
         var rainCount = 780;
@@ -1361,22 +1485,36 @@
           if (weather.rain)   weather.rain.visible   = !!state.rain;
         }
 
-        // Ground & foliage color update
+        // Ground & seasonal canopy/foliage texture swap (authentic Sakura pink / Momiji autumn / frosted Winter — zero muddy multiply!)
+        ensureFoliageTextures();
         if (groundMat) {
-          var gColor = state.season === "winter" ? rt.snowGround :
-                       state.season === "autumn" ? 0xc2ae74 : rt.groundColor;
+          var gColor = state.season === "winter" ? 0xe6eef5 :
+                       state.season === "autumn" ? 0xc8a96c :
+                       state.season === "spring" ? 0xdfd4d2 : rt.groundColor;
           groundMat.color.setHex(gColor);
         }
-        var leafColor = state.season === "spring" ? 0xe89ab8 :
-                        state.season === "autumn" ? 0xc26125 :
-                        state.season === "winter" ? 0xd5e2ec : 0x3e5c3a;
+        var hillSeasonHex = state.season === "spring" ? 0x6f7c6b :
+                            state.season === "autumn" ? 0x8a5b36 :
+                            state.season === "winter" ? 0xcbd7e3 : 0x354d36;
         for (var i = 0; i < treeLeavesMats.length; i++) {
           var tlm = treeLeavesMats[i];
           if (!tlm) continue;
-          if (state.season === "summer" && tlm.userData && tlm.userData.summerHex) {
-            tlm.color.setHex(tlm.userData.summerHex);
+          if (tlm.userData && tlm.userData.foliageKind) {
+            var kind = tlm.userData.foliageKind;
+            var texKey = (state.season === "summer") ? kind : (kind + "_" + state.season);
+            var targetTex = foliageTex[texKey] || foliageTex[kind];
+            if (tlm.map !== targetTex) {
+              tlm.map = targetTex;
+              tlm.needsUpdate = true;
+            }
+            tlm.color.setHex((state.season === "summer" && tlm.userData.summerHex) ? tlm.userData.summerHex : 0xffffff);
+          } else if (tlm.userData && tlm.userData.isHill) {
+            tlm.color.setHex(hillSeasonHex);
           } else {
-            tlm.color.setHex(leafColor);
+            var flatHex = state.season === "spring" ? 0xe8a4b8 :
+                          state.season === "autumn" ? 0xc26125 :
+                          state.season === "winter" ? 0xd8e4ef : (tlm.userData && tlm.userData.summerHex ? tlm.userData.summerHex : 0x3e5c3a);
+            tlm.color.setHex(flatHex);
           }
         }
 
@@ -1510,6 +1648,34 @@
         groundBumpTex.wrapT = THREE.RepeatWrapping;
         groundBumpTex.repeat.set(46, 46);
         groundBumpTex.anisotropy = maxAniso;
+
+        // Matching 256x256 seamless winter snow-blanket ground texture (cool white snow drifts + subtle frosted soil peeks!)
+        var sc = document.createElement("canvas");
+        sc.width = 256; sc.height = 256;
+        var sg = sc.getContext("2d");
+        sg.fillStyle = "#dce5ee";
+        sg.fillRect(0, 0, 256, 256);
+        for (var smi = 0; smi < 48; smi++) {
+          var sx = rnd() * 256, sy = rnd() * 256, sr = 18 + rnd() * 44;
+          var sGr = sg.createRadialGradient(sx, sy, sr * 0.1, sx, sy, sr);
+          var isDrift = (smi % 3 !== 0);
+          sGr.addColorStop(0, isDrift ? "rgba(246,250,255,0.65)" : "rgba(170,182,194,0.34)");
+          sGr.addColorStop(1, "rgba(220,230,240,0)");
+          sg.fillStyle = sGr;
+          sg.beginPath();
+          sg.arc(sx, sy, sr, 0, Math.PI * 2);
+          sg.fill();
+        }
+        for (var spi = 0; spi < 1400; spi++) {
+          sg.fillStyle = (spi % 3 === 0) ? "rgba(255,255,255,0.50)" : "rgba(148,162,175,0.22)";
+          sg.fillRect(rnd() * 256, rnd() * 256, 1.5 + rnd() * 2.0, 1.5 + rnd() * 2.0);
+        }
+        groundSnowTex = new THREE.CanvasTexture(sc);
+        groundSnowTex.wrapS = THREE.RepeatWrapping;
+        groundSnowTex.wrapT = THREE.RepeatWrapping;
+        groundSnowTex.repeat.set(46, 46);
+        groundSnowTex.anisotropy = maxAniso;
+        groundSnowTex.encoding = THREE.sRGBEncoding;
 
         return tex;
       }
@@ -1723,106 +1889,135 @@
           t.needsUpdate = true;
           return t;
         }
-        // 1. Japanese Coastal Black Pine (黑松針葉簇 — feathered horizontal pine needle sprays, calibrated for ACES!)
-        foliageTex.pine = mkTex(256, 256, function (g) {
-          g.strokeStyle = "#483a2c";
-          g.lineCap = "round";
-          [[128, 220, 128, 126, 6], [128, 178, 66, 134, 4.5], [128, 174, 190, 130, 4.5], [128, 144, 84, 92, 3.5], [128, 140, 174, 90, 3.5]].forEach(function (b) {
-            g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
-          });
-          var pCols = ["#2f422d", "#3a5037", "#465e41", "#536a4a", "#354932", "#5f7453"];
-          var hubs = [
-            [128, 66, 44], [78, 86, 42], [178, 84, 42], [48, 126, 38], [208, 124, 38],
-            [102, 112, 44], [156, 110, 44], [80, 148, 36], [176, 146, 36], [128, 140, 42],
-            [128, 94, 40], [54, 152, 28], [202, 150, 28], [108, 52, 30], [150, 54, 30]
-          ];
-          for (var hi = 0; hi < hubs.length; hi++) {
-            var hx = hubs[hi][0], hy = hubs[hi][1], hr = hubs[hi][2];
-            for (var n = 0; n < 40; n++) {
-              var ang = (n / 40) * Math.PI * 2 + (hi * 0.41);
-              var len = hr * (0.48 + ((n * 19 + hi * 7) % 11) * 0.052);
-              var ci = (hy < 105 ? 2 : 0) + ((n + hi) % 4);
-              g.strokeStyle = pCols[ci % pCols.length];
-              g.lineWidth = 2.2 + (n % 2) * 0.9;
-              g.beginPath();
-              g.moveTo(hx, hy);
-              g.lineTo(hx + Math.cos(ang) * len, hy + Math.sin(ang) * len * 0.72);
-              g.stroke();
-            }
-          }
-        });
-        // 2. Hong Kong Street Banyan (細葉榕 — crisp fine micro-leaves grouped into irregular airy sub-clusters!)
-        foliageTex.banyan = mkTex(256, 256, function (g) {
-          g.strokeStyle = "#483f36";
-          g.lineCap = "round";
-          [[128, 224, 128, 124, 6], [128, 180, 68, 126, 4.5], [128, 176, 188, 122, 4.5], [128, 142, 86, 78, 3.5], [128, 138, 170, 80, 3.5]].forEach(function (b) {
-            g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
-          });
-          var bCols = ["#31482f", "#3c5638", "#486342", "#55704c", "#2a3e29", "#607955"];
-          var clusters = [
-            [128, 62, 40], [78, 84, 38], [178, 82, 38], [50, 128, 34], [206, 126, 34],
-            [102, 114, 42], [156, 112, 42], [82, 158, 34], [174, 156, 34], [128, 150, 40], [128, 102, 42]
-          ];
-          for (var ci2 = 0; ci2 < clusters.length; ci2++) {
-            var cx = clusters[ci2][0], cy = clusters[ci2][1], cr = clusters[ci2][2];
-            for (var li = 0; li < 42; li++) {
-              var a = li * 2.39996 + ci2 * 0.7;
-              var rr = Math.sqrt(li / 42) * cr;
-              var lx = cx + Math.cos(a) * rr * (0.94 + Math.sin(a * 3) * 0.16);
-              var ly = cy + Math.sin(a) * rr * (0.86 + Math.cos(a * 2) * 0.14);
-              if (lx < 10 || lx > 246 || ly < 12 || ly > 224) continue;
-              var shadeIdx = (ly < 115 ? 2 : 0) + ((li + ci2) % 4);
-              g.fillStyle = bCols[shadeIdx % bCols.length];
-              g.save();
-              g.translate(lx, ly);
-              g.rotate(a + (li % 5) * 0.3);
-              g.beginPath();
-              g.ellipse(0, 0, 5.2 + (li % 4) * 1.1, 2.8 + (li % 3) * 0.7, 0, 0, Math.PI * 2);
-              g.fill();
-              g.restore();
-            }
-          }
-        });
-        // 3. Natural Low Ground Scrub & Coastal Grass Tuft (tapered organic silhouette — ZERO boxy rectangular corners!)
-        foliageTex.scrub = mkTex(256, 256, function (g) {
-          var sCols = ["#3d4c36", "#4a583f", "#556147", "#626d51", "#44523b", "#6c7659"];
-          for (var i = 0; i < 115; i++) {
-            var u = (i + 0.5) / 115;
-            var bx = 22 + u * 212 + Math.sin(i * 3.1) * 8;
-            var env = Math.sin(Math.max(0.05, Math.min(0.95, u)) * Math.PI);
-            var h = (38 + ((i * 37) % 132)) * (0.35 + env * 0.85);
-            var spread = ((bx - 128) / 100) * 44 + Math.sin(i * 2.1) * 20;
-            var tipX = Math.max(10, Math.min(246, bx + spread));
-            var tipY = Math.max(24, 248 - h);
-            g.strokeStyle = sCols[(h > 110 ? 2 : 0) + (i % 4)];
-            g.lineWidth = 2.6 + (i % 3) * 1.1;
+        // 1. Japanese Coastal Black Pine (黑松 + 四季變體: 春櫻微粉 / 秋楓暖色 / 冬雪覆霜!)
+        function drawPineTex(pCols, snowDust) {
+          return mkTex(256, 256, function (g) {
+            g.strokeStyle = "#483a2c";
             g.lineCap = "round";
-            g.beginPath();
-            g.moveTo(bx, 252);
-            g.quadraticCurveTo(bx + spread * 0.42, 248 - h * 0.56, tipX, tipY);
-            g.stroke();
-            if (i % 2 === 0 && h > 48) {
-              g.fillStyle = sCols[(i + 2) % sCols.length];
-              g.save();
-              g.translate(tipX, tipY + 12);
-              g.rotate(spread * 0.018);
-              g.beginPath();
-              g.ellipse(0, 0, 6.5 + (i % 4) * 1.4, 3.4 + (i % 3) * 0.8, 0, 0, Math.PI * 2);
-              g.fill();
-              g.restore();
+            [[128, 220, 128, 126, 6], [128, 178, 66, 134, 4.5], [128, 174, 190, 130, 4.5], [128, 144, 84, 92, 3.5], [128, 140, 174, 90, 3.5]].forEach(function (b) {
+              g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
+            });
+            var hubs = [
+              [128, 66, 44], [78, 86, 42], [178, 84, 42], [48, 126, 38], [208, 124, 38],
+              [102, 112, 44], [156, 110, 44], [80, 148, 36], [176, 146, 36], [128, 140, 42],
+              [128, 94, 40], [54, 152, 28], [202, 150, 28], [108, 52, 30], [150, 54, 30]
+            ];
+            for (var hi = 0; hi < hubs.length; hi++) {
+              var hx = hubs[hi][0], hy = hubs[hi][1], hr = hubs[hi][2];
+              for (var n = 0; n < 40; n++) {
+                var ang = (n / 40) * Math.PI * 2 + (hi * 0.41);
+                var len = hr * (0.48 + ((n * 19 + hi * 7) % 11) * 0.052);
+                var ci = (hy < 105 ? 2 : 0) + ((n + hi) % 4);
+                g.strokeStyle = pCols[ci % pCols.length];
+                g.lineWidth = 2.2 + (n % 2) * 0.9;
+                g.beginPath();
+                g.moveTo(hx, hy);
+                g.lineTo(hx + Math.cos(ang) * len, hy + Math.sin(ang) * len * 0.72);
+                g.stroke();
+              }
+              if (snowDust && hy < 132) {
+                g.fillStyle = "rgba(236,243,250,0.88)";
+                g.beginPath();
+                g.ellipse(hx, hy - hr * 0.28, hr * 0.62, hr * 0.24, 0, 0, Math.PI * 2);
+                g.fill();
+              }
             }
-          }
-          for (var k = 0; k < 44; k++) {
-            var ku = (k + 0.5) / 44;
-            var kEnv = Math.sin(ku * Math.PI);
-            var kx = 28 + ku * 200;
-            var ky = 236 - kEnv * (10 + (k % 24));
-            g.fillStyle = sCols[k % 5];
-            g.beginPath();
-            g.ellipse(kx, ky, 9 + kEnv * 7, 5 + kEnv * 4, (k % 5 - 2) * 0.28, 0, Math.PI * 2);
-            g.fill();
-          }
-        });
+          });
+        }
+        foliageTex.pine        = drawPineTex(["#2f422d", "#3a5037", "#465e41", "#536a4a", "#354932", "#5f7453"], false);
+        foliageTex.pine_spring = drawPineTex(["#c47e95", "#e09eb3", "#f4bfd0", "#ffd6e0", "#d68fa6", "#ffe8ef"], false);
+        foliageTex.pine_autumn = drawPineTex(["#9c3522", "#c8462c", "#df7d20", "#eda832", "#b33f26", "#f2c14e"], false);
+        foliageTex.pine_winter = drawPineTex(["#2f3e34", "#3c4d43", "#8ea1af", "#cfdbe6", "#46574c", "#e4edf5"], true);
+
+        // 2. Hong Kong Street Banyan (細葉榕 + 四季變體: 春櫻粉花 / 秋楓紅黃 / 冬雪霜冠!)
+        function drawBanyanTex(bCols, snowDust) {
+          return mkTex(256, 256, function (g) {
+            g.strokeStyle = "#483f36";
+            g.lineCap = "round";
+            [[128, 224, 128, 124, 6], [128, 180, 68, 126, 4.5], [128, 176, 188, 122, 4.5], [128, 142, 86, 78, 3.5], [128, 138, 170, 80, 3.5]].forEach(function (b) {
+              g.lineWidth = b[4]; g.beginPath(); g.moveTo(b[0], b[1]); g.lineTo(b[2], b[3]); g.stroke();
+            });
+            var clusters = [
+              [128, 62, 40], [78, 84, 38], [178, 82, 38], [50, 128, 34], [206, 126, 34],
+              [102, 114, 42], [156, 112, 42], [82, 158, 34], [174, 156, 34], [128, 150, 40], [128, 102, 42]
+            ];
+            for (var ci2 = 0; ci2 < clusters.length; ci2++) {
+              var cx = clusters[ci2][0], cy = clusters[ci2][1], cr = clusters[ci2][2];
+              for (var li = 0; li < 42; li++) {
+                var a = li * 2.39996 + ci2 * 0.7;
+                var rr = Math.sqrt(li / 42) * cr;
+                var lx = cx + Math.cos(a) * rr * (0.94 + Math.sin(a * 3) * 0.16);
+                var ly = cy + Math.sin(a) * rr * (0.86 + Math.cos(a * 2) * 0.14);
+                if (lx < 10 || lx > 246 || ly < 12 || ly > 224) continue;
+                var shadeIdx = (ly < 115 ? 2 : 0) + ((li + ci2) % 4);
+                g.fillStyle = bCols[shadeIdx % bCols.length];
+                g.save();
+                g.translate(lx, ly);
+                g.rotate(a + (li % 5) * 0.3);
+                g.beginPath();
+                g.ellipse(0, 0, 5.2 + (li % 4) * 1.1, 2.8 + (li % 3) * 0.7, 0, 0, Math.PI * 2);
+                g.fill();
+                g.restore();
+              }
+              if (snowDust && cy < 130) {
+                g.fillStyle = "rgba(238,244,250,0.84)";
+                g.beginPath();
+                g.ellipse(cx, cy - cr * 0.34, cr * 0.62, cr * 0.25, 0, 0, Math.PI * 2);
+                g.fill();
+              }
+            }
+          });
+        }
+        foliageTex.banyan        = drawBanyanTex(["#31482f", "#3c5638", "#486342", "#55704c", "#2a3e29", "#607955"], false);
+        foliageTex.banyan_spring = drawBanyanTex(["#cc8299", "#e5a3b8", "#f7c2d2", "#ffd6e0", "#dc92aa", "#ffebf0"], false);
+        foliageTex.banyan_autumn = drawBanyanTex(["#a33322", "#d64933", "#e8871e", "#f2c14e", "#bd3e28", "#edb042"], false);
+        foliageTex.banyan_winter = drawBanyanTex(["#36443a", "#4a5a50", "#9aaab8", "#d6e2ec", "#506055", "#eaf1f7"], true);
+
+        // 3. Natural Low Ground Scrub & Coastal Grass Tuft (+ spring petals / autumn dry gold / winter frost!)
+        function drawScrubTex(sCols, accentDotCol) {
+          return mkTex(256, 256, function (g) {
+            for (var i = 0; i < 115; i++) {
+              var u = (i + 0.5) / 115;
+              var bx = 22 + u * 212 + Math.sin(i * 3.1) * 8;
+              var env = Math.sin(Math.max(0.05, Math.min(0.95, u)) * Math.PI);
+              var h = (38 + ((i * 37) % 132)) * (0.35 + env * 0.85);
+              var spread = ((bx - 128) / 100) * 44 + Math.sin(i * 2.1) * 20;
+              var tipX = Math.max(10, Math.min(246, bx + spread));
+              var tipY = Math.max(24, 248 - h);
+              g.strokeStyle = sCols[(h > 110 ? 2 : 0) + (i % 4)];
+              g.lineWidth = 2.6 + (i % 3) * 1.1;
+              g.lineCap = "round";
+              g.beginPath();
+              g.moveTo(bx, 252);
+              g.quadraticCurveTo(bx + spread * 0.42, 248 - h * 0.56, tipX, tipY);
+              g.stroke();
+              if (i % 2 === 0 && h > 48) {
+                g.fillStyle = (accentDotCol && i % 6 === 0) ? accentDotCol : sCols[(i + 2) % sCols.length];
+                g.save();
+                g.translate(tipX, tipY + 12);
+                g.rotate(spread * 0.018);
+                g.beginPath();
+                g.ellipse(0, 0, 6.5 + (i % 4) * 1.4, 3.4 + (i % 3) * 0.8, 0, 0, Math.PI * 2);
+                g.fill();
+                g.restore();
+              }
+            }
+            for (var k = 0; k < 44; k++) {
+              var ku = (k + 0.5) / 44;
+              var kEnv = Math.sin(ku * Math.PI);
+              var kx = 28 + ku * 200;
+              var ky = 236 - kEnv * (10 + (k % 24));
+              g.fillStyle = sCols[k % 5];
+              g.beginPath();
+              g.ellipse(kx, ky, 9 + kEnv * 7, 5 + kEnv * 4, (k % 5 - 2) * 0.28, 0, Math.PI * 2);
+              g.fill();
+            }
+          });
+        }
+        foliageTex.scrub        = drawScrubTex(["#3d4c36", "#4a583f", "#556147", "#626d51", "#44523b", "#6c7659"], null);
+        foliageTex.scrub_spring = drawScrubTex(["#48593f", "#556649", "#607052", "#6c7a5c", "#506146", "#768265"], "#ffd6e0");
+        foliageTex.scrub_autumn = drawScrubTex(["#6b5532", "#876938", "#a47a38", "#bd8f3e", "#7a5e34", "#c99b44"], "#d64933");
+        foliageTex.scrub_winter = drawScrubTex(["#6e7974", "#8a9696", "#bcc8d4", "#dbe5ef", "#7b8886", "#eaf1f7"], "#f4f8fc");
         // 4. Furrowed Dark Grey-Brown Tree Bark (eliminates smooth plastic-pipe trunks!)
         foliageTex.bark = mkTex(128, 256, function (g) {
           g.fillStyle = "#463d35";
@@ -2351,15 +2546,22 @@
           fillLight.color.setHex(state.timeMode === "dusk" ? 0x6a7ca8 : (state.timeMode === "night" ? 0x2b4266 : (isRainDay ? 0x9fb2c2 : (isJpDay ? 0xc8d8e4 : 0xbfd8f0))));
           fillLight.position.set(-110, 75, -95);
         }
-        // Wet reflective materials: darken absorbed surfaces & drop roughness in rain so wet ground, ballast, asphalt & rails catch overcast sky & headlight glints!
+        // Wet reflective materials + Winter snow-frost coating (steel rails always stay crisp metallic & clearly visible!)
         var isWet = !!state.rain;
+        var isWinter = (state.season === "winter");
         if (groundMat) {
-          var baseG = state.season === "winter" ? rt.snowGround :
-                      state.season === "autumn" ? 0xc2ae74 : rt.groundColor;
+          var wantGMap = (isWinter && groundSnowTex) ? groundSnowTex : groundTex;
+          if (groundMat.map !== wantGMap) {
+            groundMat.map = wantGMap;
+            groundMat.needsUpdate = true;
+          }
+          var baseG = isWinter ? 0xf2f6fa :
+                      state.season === "autumn" ? 0xc8a96c :
+                      state.season === "spring" ? 0xdfd4d2 : rt.groundColor;
           groundMat.color.setHex(baseG);
-          if (isWet) groundMat.color.multiplyScalar(0.72);
-          groundMat.roughness = isWet ? 0.56 : 0.98;
-          groundMat.envMapIntensity = isWet ? 0.28 : 0.06;
+          if (isWet) groundMat.color.multiplyScalar(0.74);
+          groundMat.roughness = isWet ? 0.56 : (isWinter ? 0.86 : 0.98);
+          groundMat.envMapIntensity = isWet ? 0.28 : (isWinter ? 0.16 : 0.06);
         }
         for (var wi = 0; wi < wetMaterials.length; wi++) {
           var wm = wetMaterials[wi];
@@ -2368,6 +2570,31 @@
           wm.mat.roughness = isWet ? wm.wetRough : wm.dryRough;
           if (typeof wm.mat.envMapIntensity === "number") {
             wm.mat.envMapIntensity = isWet ? wm.wetEnv : wm.dryEnv;
+          }
+        }
+        for (var si3 = 0; si3 < snowMaterials.length; si3++) {
+          var sm = snowMaterials[si3];
+          if (!sm || !sm.mat) continue;
+          if (isWinter && !isWet) {
+            sm.mat.color.setHex(sm.winterHex);
+          } else if (!sm.alsoWet) {
+            sm.mat.color.setHex(sm.normalHex);
+          }
+        }
+        // Dynamic Mt. Fuji time-of-day glow (Day: misty indigo/white, Dusk: warm sunset alpenglow, Night: subtle moonlit silhouette)
+        if (fujiMat) {
+          if (state.timeMode === "dusk") {
+            fujiMat.color.setHex(0xffd7b6);
+            fujiMat.emissive.setHex(0x733d24);
+            fujiMat.emissiveIntensity = 0.24;
+          } else if (state.timeMode === "night") {
+            fujiMat.color.setHex(0x6480a6);
+            fujiMat.emissive.setHex(0x182b44);
+            fujiMat.emissiveIntensity = 0.34;
+          } else {
+            fujiMat.color.setHex(0xffffff);
+            fujiMat.emissive.setHex(0x000000);
+            fujiMat.emissiveIntensity = 0.0;
           }
         }
         if (weather && weather.rain && weather.rain.material) {
@@ -2915,7 +3142,9 @@
       function buildRouteWorld() {
         if (!scene) return;
         if (routeGroup) {
-          var sharedTexList = [waterBumpTex, groundTex, groundBumpTex, shoulderTex, sandTex, shadowBlobTex, headlightBeamTex, headlightPoolTex, lampGlowTex, jpHouseEmissiveTex, foliageTex.pine, foliageTex.banyan, foliageTex.scrub, foliageTex.bark];
+          var sharedTexList = [waterBumpTex, groundTex, groundSnowTex, groundBumpTex, shoulderTex, sandTex, shadowBlobTex, headlightBeamTex, headlightPoolTex, lampGlowTex, jpHouseEmissiveTex];
+          Object.keys(foliageTex).forEach(function (k) { if (foliageTex[k]) sharedTexList.push(foliageTex[k]); });
+          Object.keys(seasonTex).forEach(function (k) { if (seasonTex[k]) sharedTexList.push(seasonTex[k]); });
           Object.keys(sceneTex).forEach(function (k) { if (sceneTex[k]) sharedTexList.push(sceneTex[k]); });
           routeGroup.traverse(function (obj) {
             if (obj.userData && obj.userData.isGlbProp) return;
@@ -2941,6 +3170,8 @@
         treeLeavesMats = [];
         stationLampMats = [];
         wetMaterials = [];
+        snowMaterials = [];
+        fujiMat = null;
         roadCars = [];
         fumiArms = [];
         fumiLamps = [];
@@ -3023,20 +3254,21 @@
           land.receiveShadow = true;
           routeGroup.add(land);
 
-          // Lush rolling Kamakura hills backdrop north of the village (deep muted coastal mountain forest green!)
+          // Lush rolling Kamakura hills backdrop pushed safely NORTH & FAR CLEAR of tracks (z_min=-187) & all Hase~Kamakura houses (z_min~-250)!
           var hillMat = new THREE.MeshLambertMaterial({ color: 0x354d36 });
-          hillMat.userData = { summerHex: 0x354d36 };
+          hillMat.userData = { summerHex: 0x354d36, isHill: true };
           treeLeavesMats.push(hillMat);
           [
-            { x: -240, z: -260, r: 160, h: 68 },
-            { x:  -50, z: -280, r: 185, h: 82 },
-            { x:  160, z: -250, r: 170, h: 74 },
-            { x:  340, z: -210, r: 150, h: 62 },
-            { x: -340, z: -120, r: 135, h: 54 }
+            { x: -340, z: -475, r: 175, h: 66 },
+            { x:  -90, z: -515, r: 205, h: 78 },
+            { x:  175, z: -490, r: 190, h: 72 },
+            { x:  420, z: -435, r: 165, h: 60 },
+            { x: -575, z: -265, r: 150, h: 52 },
+            { x:  575, z: -230, r: 150, h: 50 }
           ].forEach(function (hl) {
-            var hm = new THREE.Mesh(new THREE.ConeGeometry(hl.r, hl.h, 14), hillMat);
-            hm.scale.set(1.35, 1.0, 0.85);
-            hm.position.set(hl.x, hl.h * 0.42 - 1.0, hl.z);
+            var hm = new THREE.Mesh(new THREE.ConeGeometry(hl.r, hl.h, 16), hillMat);
+            hm.scale.set(1.45, 1.0, 0.72);
+            hm.position.set(hl.x, hl.h * 0.42 - 1.5, hl.z);
             routeGroup.add(hm);
           });
 
@@ -3109,8 +3341,9 @@
           seawall.castShadow = true;
           routeGroup.add(seawall);
 
-          // Weathered concrete coping cap along top of seawall (y = 0.42..0.52m, overhanging 6cm)
+          // Weathered concrete coping cap along top of seawall (y = 0.42..0.52m, overhanging 6cm; winter snow-frosted!)
           var copingMat = new THREE.MeshStandardMaterial({ color: 0x9b9890, roughness: 0.88, metalness: 0.02, envMapIntensity: 0.16 });
+          snowMaterials.push({ mat: copingMat, normalHex: 0x9b9890, winterHex: 0xdce5ee, alsoWet: false });
           var copingCap = new THREE.Mesh(new THREE.BoxGeometry(1600, 0.11, 1.32), copingMat);
           copingCap.position.set(0, 0.465, 185.36);
           copingCap.receiveShadow = true;
@@ -3142,39 +3375,81 @@
           ocean.position.set(0, -0.295, 660);
           routeGroup.add(ocean);
 
-          // Snow-capped Mt. Fuji sculpted with authentic gentle volcanic concave flanks, muted misty blue-grey palette melting into FogExp2!
+          // Sculpted realistic Mt. Fuji: concave volcanic flanks + radial ridge/gully displacement + uneven caldera rim + jagged organic vertex-colored snowline!
           var fujiBase = new THREE.Vector3(-42, 0, 680);
-          var fujiPts = [];
-          for (var fi = 0; fi <= 16; fi++) {
-            var ft = fi / 16;
-            // Concave Mt. Fuji profile: wide foothills sweeping up to flat volcanic summit crater
-            var fr = 248 * Math.pow(1.0 - ft, 1.55) + 16 * ft;
-            var fy = ft * 144;
-            fujiPts.push(new THREE.Vector2(fr, fy));
-          }
-          var fujiGeo = new THREE.LatheGeometry(fujiPts, 36);
-          var fuji = new THREE.Mesh(
-            fujiGeo,
-            new THREE.MeshLambertMaterial({ color: 0x6f8599 })
-          );
-          fuji.position.set(fujiBase.x, -1.5, fujiBase.z);
-          routeGroup.add(fuji);
+          (function buildSculptedMtFuji() {
+            var segR = 56, segH = 26;
+            var posArr = [], colArr = [], idxArr = [];
+            var cBaseLow = new THREE.Color(0x4b6278);
+            var cBaseMid = new THREE.Color(0x607891);
+            var cBaseHi  = new THREE.Color(0x748ca3);
+            var cSnow    = new THREE.Color(0xf4f8fc);
+            var cWork    = new THREE.Color();
+            for (var iy = 0; iy <= segH; iy++) {
+              var t = iy / segH;
+              var baseR = 252 * Math.pow(1.0 - t, 1.56) + 16 * t;
+              var baseY = t * 146;
+              for (var ix = 0; ix <= segR; ix++) {
+                var th = (ix / segR) * Math.PI * 2;
+                // Natural radial volcanic ridges & gullies sweeping down the cone
+                var ridgeN = Math.sin(th * 5.0 + 0.3) * 0.48 +
+                             Math.sin(th * 11.0 + 1.4) * 0.32 +
+                             Math.cos(th * 19.0 - 0.8) * 0.20;
+                var radialDisp = ridgeN * (1.0 - t * 0.50) * Math.sin(t * Math.PI) * 14.5;
+                // Authentic uneven volcanic summit caldera rim (slightly higher Kengamine peak, never flat-cut!)
+                var rimDisp = (Math.sin(th * 2.0 + 0.65) * 3.2 + Math.cos(th * 5.0 - 0.5) * 1.9 + Math.sin(th * 9.0) * 0.9) * Math.pow(t, 2.8);
+                var r = Math.max(0.1, baseR + radialDisp);
+                var vy = baseY + rimDisp;
+                // Gently dish the very top ring inward to close the volcanic summit cleanly
+                if (iy === segH) { r = 0.0; vy = 143.5; }
+                posArr.push(Math.cos(th) * r, vy, Math.sin(th) * r);
 
-          // Soft white snow-cap mantle matching the upper 36% of Mt. Fuji with slightly proud radius so zero Z-fighting!
-          var capPts = [];
-          for (var ci2 = 0; ci2 <= 10; ci2++) {
-            var ct = 0.62 + (ci2 / 10) * 0.38;
-            var cr = (248 * Math.pow(1.0 - ct, 1.55) + 16 * ct) + 1.4;
-            var cy2 = ct * 144 + 0.6;
-            capPts.push(new THREE.Vector2(cr, cy2));
-          }
-          capPts.push(new THREE.Vector2(0.0, 144.8));
-          var cap = new THREE.Mesh(
-            new THREE.LatheGeometry(capPts, 36),
-            new THREE.MeshLambertMaterial({ color: 0xf1f5f8 })
-          );
-          cap.position.set(fujiBase.x, -1.5, fujiBase.z);
-          routeGroup.add(cap);
+                // Jagged organic snowline: snow reaches lower in cool gullies (negative ridgeN) and higher on exposed ridges!
+                var snowLine = 0.55 +
+                               Math.sin(th * 7.0 + 0.4) * 0.085 +
+                               Math.sin(th * 13.0 + 2.1) * 0.052 +
+                               Math.cos(th * 21.0 - 0.6) * 0.028 +
+                               ridgeN * 0.042;
+                var snowMix = Math.max(0, Math.min(1, (t - (snowLine - 0.032)) / 0.072));
+                // Smoothstep snow edge with crisp natural volcanic scree transition
+                snowMix = snowMix * snowMix * (3.0 - 2.0 * snowMix);
+                if (t < 0.35) {
+                  cWork.copy(cBaseLow).lerp(cBaseMid, t / 0.35);
+                } else {
+                  cWork.copy(cBaseMid).lerp(cBaseHi, Math.min(1, (t - 0.35) / 0.40));
+                }
+                // Subtle ridge ambient shading contrast on volcanic flanks
+                cWork.multiplyScalar(0.94 + ridgeN * 0.07);
+                cWork.lerp(cSnow, snowMix);
+                colArr.push(cWork.r, cWork.g, cWork.b);
+              }
+            }
+            var stride = segR + 1;
+            for (var iy2 = 0; iy2 < segH; iy2++) {
+              for (var ix2 = 0; ix2 < segR; ix2++) {
+                var a = iy2 * stride + ix2;
+                var b = a + 1;
+                var c = (iy2 + 1) * stride + ix2;
+                var d = c + 1;
+                idxArr.push(a, c, b, b, c, d);
+              }
+            }
+            var fujiGeo = new THREE.BufferGeometry();
+            fujiGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+            fujiGeo.setAttribute("color", new THREE.Float32BufferAttribute(colArr, 3));
+            fujiGeo.setIndex(idxArr);
+            fujiGeo.computeVertexNormals();
+            fujiMat = new THREE.MeshStandardMaterial({
+              color: 0xffffff,
+              vertexColors: true,
+              roughness: 0.90,
+              metalness: 0.0,
+              envMapIntensity: 0.14
+            });
+            var fuji = new THREE.Mesh(fujiGeo, fujiMat);
+            fuji.position.set(fujiBase.x, -1.5, fujiBase.z);
+            routeGroup.add(fuji);
+          })();
 
           // Soft distant Izu / Tanzawa coastal ridge grounding Mt. Fuji naturally along the hazy horizon
           var farShore = new THREE.Mesh(
@@ -3322,6 +3597,7 @@
             dryEnv: state.routeId === "jp" ? 0.09 : 0.14,
             wetEnv: 0.22
           });
+          snowMaterials.push({ mat: bedMat, normalHex: bedDryHex, winterHex: 0xbcc8d4, alsoWet: true });
         }
         var poleMat = new THREE.MeshLambertMaterial({ color: 0x353b44 });
         var pierMat = new THREE.MeshStandardMaterial({ color: 0x62605b, roughness: 0.94, metalness: 0.0, envMapIntensity: 0.14 });
@@ -3598,7 +3874,7 @@
               alphaTest: 0.38,
               side: THREE.DoubleSide
             });
-            sMat.userData = { summerHex: hex, isTexturedFoliage: true };
+            sMat.userData = { summerHex: hex, isTexturedFoliage: true, foliageKind: "scrub" };
             treeLeavesMats.push(sMat);
             var sInst = new THREE.InstancedMesh(scrubGeo, sMat, 110);
             sInst.castShadow = false;
@@ -3662,6 +3938,7 @@
           : new THREE.MeshLambertMaterial({ color: 0xb0aba2 });
         if (platMat.isMeshStandardMaterial) {
           wetMaterials.push({ mat: platMat, dryHex: 0xc2beb6, wetHex: 0x8a8985, dryRough: 0.90, wetRough: 0.34, dryEnv: 0.18, wetEnv: 0.56 });
+          snowMaterials.push({ mat: platMat, normalHex: 0xc2beb6, winterHex: 0xd6e0ea, alsoWet: true });
         }
         var canopyMat = new THREE.MeshStandardMaterial({
           color: state.routeId === "jp" ? 0x2d453b : 0x344656,
@@ -4223,6 +4500,7 @@
           jpRoofMat = rtTex
             ? new THREE.MeshStandardMaterial({ color: 0xc2c5ca, map: rtTex, bumpMap: rtTex, bumpScale: 0.04, roughness: 0.84, metalness: 0.08, envMapIntensity: 0.24 })
             : new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+          snowMaterials.push({ mat: jpRoofMat, normalHex: rtTex ? 0xc2c5ca : 0x3b4048, winterHex: 0xe3ebf3, alsoWet: false });
         } else {
           var bldgHexes = state.routeId === "jp" ? ["#efe5d4", "#d6e0e6", "#e6d5c8"] : ["#dce2e8", "#e8dfd1", "#cad6e3", "#f0d7b5"];
           for (var bhi = 0; bhi < bldgHexes.length; bhi++) {
@@ -4347,7 +4625,7 @@
               alphaTest: 0.36,
               side: THREE.DoubleSide
             });
-            pineCrownMat.userData = { summerHex: 0xffffff, isTexturedFoliage: true };
+            pineCrownMat.userData = { summerHex: 0xffffff, isTexturedFoliage: true, foliageKind: "pine" };
             treeLeavesMats.push(pineCrownMat);
             var treeShadowMat = new THREE.MeshBasicMaterial({
               map: shadowBlobTex, transparent: true, opacity: 0.42, depthWrite: false
@@ -4559,7 +4837,7 @@
             alphaTest: 0.36,
             side: THREE.DoubleSide
           });
-          hkCrownMat.userData = { summerHex: 0xf6f9f4, isTexturedFoliage: true };
+          hkCrownMat.userData = { summerHex: 0xf6f9f4, isTexturedFoliage: true, foliageKind: "banyan" };
           treeLeavesMats.push(hkCrownMat);
           var hkShadMat = new THREE.MeshBasicMaterial({
             map: shadowBlobTex, transparent: true, opacity: 0.46, depthWrite: false
@@ -5877,14 +6155,15 @@
             showToast("✨ 會車瞬間！(+40 分)", 2000);
           }
 
-          // Weather particles animation (null-safe; supports slanted rain LineSegments following camera!)
+          // Weather particles animation (3D fluttering sakura petals / tumbling maple leaves / multi-size soft snow / slanted rain!)
           ["spring", "autumn", "winter", "rain"].forEach(function (wk) {
             var pts = weather[wk];
             if (!pts || !pts.visible) return;
             var sp = weatherData[wk];
-            var attr = pts.geometry.attributes.position;
-            var arr = attr.array;
+            var center = camera.position;
             if (sp.isLines) {
+              var attr = pts.geometry.attributes.position;
+              var arr = attr.array;
               var halfS = sp.spread * 0.5;
               var meta = sp.meta;
               var dy = sp.speedY * dt;
@@ -5911,16 +6190,48 @@
                 arr[off + 4] = by + len;
                 arr[off + 5] = bz + wz;
               }
-            } else {
-              for (var i = 0; i < arr.length; i += 3) {
-                arr[i + 1] -= sp.speedY * dt;
-                arr[i] += Math.sin(now * 0.001 + i) * 1.4 * dt;
-                if (arr[i + 1] < -1) arr[i + 1] = 42;
+              attr.needsUpdate = true;
+              pts.position.set(center.x, 0, center.z);
+            } else if (sp.isInstanced) {
+              var data = sp.data;
+              var dm = sp.dummy;
+              var halfSp = sp.spread * 0.5;
+              var tNow = now * 0.0014;
+              for (var ii = 0; ii < sp.count; ii++) {
+                var o = ii * 8;
+                var px = data[o];
+                var py = data[o + 1] - sp.speedY * (0.75 + (ii % 5) * 0.12) * dt;
+                var pz = data[o + 2];
+                var sc = data[o + 3];
+                var ph = data[o + 4];
+                px += Math.sin(tNow + ph) * sp.swayAmp * dt;
+                pz += Math.cos(tNow * 0.8 + ph * 1.3) * (sp.swayAmp * 0.65) * dt;
+                if (py < -0.5) {
+                  py = sp.height + Math.random() * 2.0;
+                  px = (Math.random() - 0.5) * sp.spread;
+                  pz = (Math.random() - 0.5) * sp.spread;
+                }
+                if (px < -halfSp) px += sp.spread;
+                else if (px > halfSp) px -= sp.spread;
+                if (pz < -halfSp) pz += sp.spread;
+                else if (pz > halfSp) pz -= sp.spread;
+                data[o] = px; data[o + 1] = py; data[o + 2] = pz;
+                dm.position.set(px, py, pz);
+                if (sp.isBillboard && camera) {
+                  dm.quaternion.copy(camera.quaternion);
+                } else {
+                  data[o + 5] += sp.spinSpeed * (0.6 + (ii % 3) * 0.3) * dt;
+                  data[o + 6] += sp.spinSpeed * 0.85 * dt;
+                  data[o + 7] += sp.spinSpeed * 0.55 * dt;
+                  dm.rotation.set(data[o + 5], data[o + 6], data[o + 7]);
+                }
+                dm.scale.set(sc, sc, sc);
+                dm.updateMatrix();
+                pts.setMatrixAt(ii, dm.matrix);
               }
+              pts.instanceMatrix.needsUpdate = true;
+              pts.position.set(center.x, 0, center.z);
             }
-            attr.needsUpdate = true;
-            var center = camera.position;
-            pts.position.set(center.x, 0, center.z);
           });
 
           updateTrainsTransform();
