@@ -1048,7 +1048,7 @@
       var signalGlyphMesh = null, signalStopMat = null, signalGoMat = null;
       var roadCars = [];
       var playerCar1 = null, playerCar2 = null, aiTrain = null;
-      var playerLights = [], xmasLights = [];
+      var playerLights = [], xmasLights = [], trainHeadlightMats = [];
       var ledCanvas = null, ledCtx = null, ledTex = null;
       var aiLedCanvas = null, aiLedCtx = null, aiLedTex = null;
       var glbTemplates = { hk_lrt: null, jp_enoden: null, gantry: null, fumikiri: null, torii: null, tree: null };
@@ -1598,6 +1598,10 @@
         for (var j = 0; j < playerLights.length; j++) {
           if (playerLights[j]) playerLights[j].visible = isDark || state.rain;
         }
+        var hlPower = state.timeMode === "night" ? 3.2 : (state.timeMode === "dusk" ? 2.4 : 1.4);
+        for (var hi = 0; hi < trainHeadlightMats.length; hi++) {
+          if (trainHeadlightMats[hi]) trainHeadlightMats[hi].emissiveIntensity = hlPower;
+        }
         for (var b = 0; b < bldgMaterials.length; b++) {
           var bm = bldgMaterials[b];
           if (bm && bm.userData) {
@@ -1734,10 +1738,10 @@
 
       function applyLiveryToGroup(car, p) {
         if (!car || !car.userData) return;
-        if (car.userData.bodyMat) car.userData.bodyMat.color.setHex(p.body);
-        if (car.userData.stripeMat) car.userData.stripeMat.color.setHex(p.stripe);
-        if (car.userData.skirtMat) car.userData.skirtMat.color.setHex(p.skirt);
-        if (car.userData.roofMat) car.userData.roofMat.color.setHex(p.roof);
+        if (car.userData.bodyMat && !car.userData.bodyMat.map) car.userData.bodyMat.color.setHex(p.body);
+        if (car.userData.stripeMat && !car.userData.stripeMat.map) car.userData.stripeMat.color.setHex(p.stripe);
+        if (car.userData.skirtMat && !car.userData.skirtMat.map) car.userData.skirtMat.color.setHex(p.skirt);
+        if (car.userData.roofMat && !car.userData.roofMat.map) car.userData.roofMat.color.setHex(p.roof);
       }
 
       function applyLivery() {
@@ -1851,26 +1855,47 @@
           if (node.material) {
             var mat = node.material.clone();
             var mName = (mat.name || "").toLowerCase();
-            if (mName === "body") {
+            if (mName === "lrt_side_pbr") {
+              mat.color.setHex(0xffffff);
+              mat.envMapIntensity = 0.62;
+            } else if (mName.indexOf("_pbr") !== -1) {
+              mat.color.setHex(0xffffff);
+              mat.envMapIntensity = 0.40;
+            } else if (mName === "roof_ac") {
+              mat.color.setHex(0xd8d5cf);
+              mat.roughness = 0.62; mat.metalness = 0.28; mat.envMapIntensity = 0.35;
+            } else if (mName === "body") {
               refs.bodyMat = mat;
-              mat.roughness = 0.46; mat.metalness = 0.08; mat.envMapIntensity = 0.34;
+              mat.roughness = 0.45; mat.metalness = 0.10; mat.envMapIntensity = 0.38;
             } else if (mName === "stripe") {
               refs.stripeMat = mat;
-              mat.roughness = 0.40; mat.metalness = 0.10; mat.envMapIntensity = 0.38;
+              mat.roughness = 0.44; mat.metalness = 0.10; mat.envMapIntensity = 0.40;
             } else if (mName === "skirt") {
               refs.skirtMat = mat;
-              mat.roughness = 0.34; mat.metalness = 0.58; mat.envMapIntensity = 0.72;
+              mat.roughness = 0.35; mat.metalness = 0.65; mat.envMapIntensity = 0.72;
             } else if (mName === "roof") {
               refs.roofMat = mat;
-              mat.roughness = 0.76; mat.metalness = 0.16; mat.envMapIntensity = 0.22;
+              mat.roughness = 0.74; mat.metalness = 0.18; mat.envMapIntensity = 0.24;
             } else if (mName === "glass") {
-              mat.color.setHex(0x0d1824);
-              mat.roughness = 0.08; mat.metalness = 0.15; mat.envMapIntensity = 1.25;
+              mat.color.setHex(0x1a2832);
+              mat.roughness = 0.06; mat.metalness = 0.15; mat.envMapIntensity = 1.50;
+              mat.transparent = true; mat.opacity = 0.85; mat.depthWrite = false;
             } else if (mName === "dark_metal") {
-              mat.color.setHex(0x1b1e23);
-              mat.roughness = 0.48; mat.metalness = 0.68; mat.envMapIntensity = 0.42;
+              mat.color.setHex(0x22252a);
+              mat.roughness = 0.50; mat.metalness = 0.60; mat.envMapIntensity = 0.46;
             } else if (mName === "frame_metal") {
-              mat.roughness = 0.44; mat.metalness = 0.52; mat.envMapIntensity = 0.45;
+              mat.roughness = 0.62; mat.metalness = 0.25; mat.envMapIntensity = 0.32;
+            } else if (mName === "headlight") {
+              mat.color.setHex(0xfff5dc);
+              mat.emissive = new THREE.Color(0xfff2cc);
+              mat.emissiveIntensity = state.timeMode === "night" ? 3.2 : (state.timeMode === "dusk" ? 2.4 : 1.4);
+              mat.roughness = 0.12; mat.metalness = 0.0;
+              trainHeadlightMats.push(mat);
+            } else if (mName === "taillight") {
+              mat.emissive = new THREE.Color(0xe62018);
+              mat.emissiveIntensity = 1.6;
+            } else if (mName === "chrome") {
+              mat.roughness = 0.20; mat.metalness = 0.88; mat.envMapIntensity = 1.1;
             } else if (mat.isMeshStandardMaterial) {
               mat.envMapIntensity = 0.32;
             }
@@ -1930,14 +1955,14 @@
           );
         }
 
-        loadOne("hk_lrt", "./models/hk_lrt.glb?v=2", function (sc) {
+        loadOne("hk_lrt", "./models/hk_lrt.glb?v=4", function (sc) {
           hkCar1Group = cloneGlbTrain(sc, true, false, false);
           hkCar2Group = cloneGlbTrain(sc, false, false, false);
           hkAiGroup   = cloneGlbTrain(sc, true, true, false);
           scene.add(hkCar1Group, hkCar2Group, hkAiGroup);
           swapActiveTrainMeshes();
         });
-        loadOne("jp_enoden", "./models/jp_enoden.glb?v=2", function (sc) {
+        loadOne("jp_enoden", "./models/jp_enoden.glb?v=4", function (sc) {
           jpCar1Group = cloneGlbTrain(sc, true, false, true);
           jpAiGroup   = cloneGlbTrain(sc, true, true, true);
           scene.add(jpCar1Group, jpAiGroup);
