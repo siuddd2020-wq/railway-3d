@@ -1077,7 +1077,7 @@
       var skyDome = null, skyDomeMat = null, cloudGroup = null, pmremGen = null, envRT = null;
       var routeGroup = null;
       var groundMat = null, groundTex = null, groundSnowTex = null, groundBumpTex = null, shoulderTex = null, sandTex = null, shadowBlobTex = null;
-      var headlightBeamTex = null, headlightPoolTex = null, lampGlowTex = null, jpHouseEmissiveTex = null;
+      var headlightBeamTex = null, headlightPoolTex = null, lampGlowTex = null, tailGlowTex = null, jpHouseEmissiveTex = null;
       var nightGlowSprites = null, nightGroundPools = null;
       var foliageTex = {
         pine: null, pine_spring: null, pine_autumn: null, pine_winter: null,
@@ -1098,7 +1098,7 @@
       var signalGlyphMesh = null, signalStopMat = null, signalGoMat = null;
       var roadCars = [];
       var playerCar1 = null, playerCar2 = null, aiTrain = null;
-      var playerLights = [], xmasLights = [], trainHeadlightMats = [];
+      var playerLights = [], xmasLights = [], trainHeadlightMats = [], trainTaillightMats = [], tailGlowHalos = [];
       var ledCanvas = null, ledCtx = null, ledTex = null;
       var aiLedCanvas = null, aiLedCtx = null, aiLedTex = null;
       var glbTemplates = { hk_lrt: null, jp_enoden: null, gantry: null, fumikiri: null, torii: null, tree: null };
@@ -2459,6 +2459,20 @@
           lampGlowTex = new THREE.CanvasTexture(lc);
           lampGlowTex.encoding = THREE.sRGBEncoding;
         }
+        if (!tailGlowTex) {
+          var tc = document.createElement("canvas");
+          tc.width = 128; tc.height = 128;
+          var tg2 = tc.getContext("2d");
+          var tGr = tg2.createRadialGradient(64, 64, 2, 64, 64, 62);
+          tGr.addColorStop(0.00, "rgba(255,40,36,0.92)");
+          tGr.addColorStop(0.24, "rgba(235,14,14,0.58)");
+          tGr.addColorStop(0.56, "rgba(195,0,0,0.20)");
+          tGr.addColorStop(1.00, "rgba(160,0,0,0.00)");
+          tg2.fillStyle = tGr;
+          tg2.fillRect(0, 0, 128, 128);
+          tailGlowTex = new THREE.CanvasTexture(tc);
+          tailGlowTex.encoding = THREE.sRGBEncoding;
+        }
         if (!jpHouseEmissiveTex) {
           // Pixel-aligned warm interior shoji window glow mask matching textures/jp_house_wall.jpg!
           var jc = document.createElement("canvas");
@@ -2679,6 +2693,21 @@
         var hlPower = state.timeMode === "night" ? 3.8 : (state.timeMode === "dusk" ? 2.6 : (state.rain ? 2.4 : 1.4));
         for (var hi = 0; hi < trainHeadlightMats.length; hi++) {
           if (trainHeadlightMats[hi]) trainHeadlightMats[hi].emissiveIntensity = hlPower;
+        }
+        var tlPower = (isDark || state.rain) ? 1.45 : 0.92;
+        for (var ti = 0; ti < trainTaillightMats.length; ti++) {
+          if (trainTaillightMats[ti]) trainTaillightMats[ti].emissiveIntensity = tlPower;
+        }
+        var showTailGlow = isDark || state.rain;
+        for (var tgi = 0; tgi < tailGlowHalos.length; tgi++) {
+          var tg = tailGlowHalos[tgi];
+          if (!tg || !tg.userData) continue;
+          var isActiveRear = tg.userData.isAi || tg.userData.isEnoden ||
+            (tg.userData.isFrontCar ? (state.cars === 1) : (state.cars === 2));
+          tg.visible = showTailGlow && isActiveRear;
+          if (tg.material) {
+            tg.material.opacity = state.timeMode === "night" ? tg.userData.nightOpacity : tg.userData.duskOpacity;
+          }
         }
         var cabPower = state.timeMode === "night" ? 1.85 : (state.timeMode === "dusk" ? 1.25 : 0.72);
         for (var cli = 0; cli < trainCabinLightMats.length; cli++) {
@@ -2948,6 +2977,32 @@
           root.add(pool);
           playerLights.push(pool);
         }
+        // Subtle red additive taillight glow halos at rear end (active at dusk/night/rain on single-car rear or 2-car trailing rear!)
+        ensureNightTextures();
+        var isEnodenRear = (carLenHalf > 7);
+        var tailY = isEnodenRear ? 1.38 : 1.045;
+        var tailZ = isEnodenRear ? (-noseZ - 0.14) : (-noseZ - 0.12);
+        var tailXs = isEnodenRear ? [-0.78, 0.78] : [-0.76, 0.76];
+        var isDarkRear = (state.timeMode === "night" || state.timeMode === "dusk" || state.rain);
+        tailXs.forEach(function (tx) {
+          var tgMat = new THREE.MeshBasicMaterial({
+            color: 0xffffff,
+            map: tailGlowTex,
+            transparent: true,
+            opacity: state.timeMode === "night" ? 0.78 : 0.46,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            toneMapped: false,
+            side: THREE.DoubleSide
+          });
+          var tg = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.92), tgMat);
+          tg.position.set(tx, tailY, tailZ);
+          var activeRear = isAi || isEnodenRear || (isFront ? (state.cars === 1) : (state.cars === 2));
+          tg.visible = isDarkRear && activeRear;
+          tg.userData = { isFrontCar: isFront, isAi: isAi, isEnoden: isEnodenRear, nightOpacity: 0.78, duskOpacity: 0.46 };
+          root.add(tg);
+          tailGlowHalos.push(tg);
+        });
         if (!isAi) {
           var xCols = [0xff4d4d, 0xffd166, 0x06d6a0, 0x4cc9f0];
           for (var xi = -carLenHalf + 1.1; xi <= carLenHalf - 1.1; xi += 1.6) {
@@ -2999,7 +3054,7 @@
             if (mName === "lrt_side_pbr") {
               mat.color.setHex(0xffffff);
               mat.envMapIntensity = 0.62;
-            } else if (mName === "lrt_front_pbr") {
+            } else if (mName === "lrt_front_pbr" || mName === "lrt_rear_pbr") {
               mat.color.setHex(0xffffff);
               mat.envMapIntensity = 0.44;
             } else if (mName.indexOf("_pbr") !== -1) {
@@ -3045,8 +3100,12 @@
               mat.roughness = 0.12; mat.metalness = 0.0;
               trainHeadlightMats.push(mat);
             } else if (mName === "taillight") {
-              mat.emissive = new THREE.Color(0xe62018);
-              mat.emissiveIntensity = 1.6;
+              mat.color.setHex(0x8a0000);
+              mat.emissive = new THREE.Color(0xe60000);
+              mat.emissiveIntensity = (state.timeMode === "night" || state.timeMode === "dusk" || state.rain) ? 1.45 : 0.92;
+              mat.roughness = 0.14; mat.metalness = 0.0;
+              mat.toneMapped = false;
+              trainTaillightMats.push(mat);
             } else if (mName === "chrome") {
               mat.roughness = 0.20; mat.metalness = 0.88; mat.envMapIntensity = 1.1;
             } else if (mat.isMeshStandardMaterial) {
@@ -3111,14 +3170,14 @@
           );
         }
 
-        loadOne("hk_lrt", "./models/hk_lrt.glb?v=6", function (sc) {
+        loadOne("hk_lrt", "./models/hk_lrt.glb?v=7", function (sc) {
           hkCar1Group = cloneGlbTrain(sc, true, false, false);
           hkCar2Group = cloneGlbTrain(sc, false, false, false);
           hkAiGroup   = cloneGlbTrain(sc, true, true, false);
           scene.add(hkCar1Group, hkCar2Group, hkAiGroup);
           swapActiveTrainMeshes();
         });
-        loadOne("jp_enoden", "./models/jp_enoden.glb?v=6", function (sc) {
+        loadOne("jp_enoden", "./models/jp_enoden.glb?v=7", function (sc) {
           jpCar1Group = cloneGlbTrain(sc, true, false, true);
           jpAiGroup   = cloneGlbTrain(sc, true, true, true);
           scene.add(jpCar1Group, jpAiGroup);
@@ -3142,7 +3201,7 @@
       function buildRouteWorld() {
         if (!scene) return;
         if (routeGroup) {
-          var sharedTexList = [waterBumpTex, groundTex, groundSnowTex, groundBumpTex, shoulderTex, sandTex, shadowBlobTex, headlightBeamTex, headlightPoolTex, lampGlowTex, jpHouseEmissiveTex];
+          var sharedTexList = [waterBumpTex, groundTex, groundSnowTex, groundBumpTex, shoulderTex, sandTex, shadowBlobTex, headlightBeamTex, headlightPoolTex, lampGlowTex, tailGlowTex, jpHouseEmissiveTex];
           Object.keys(foliageTex).forEach(function (k) { if (foliageTex[k]) sharedTexList.push(foliageTex[k]); });
           Object.keys(seasonTex).forEach(function (k) { if (seasonTex[k]) sharedTexList.push(seasonTex[k]); });
           Object.keys(sceneTex).forEach(function (k) { if (sceneTex[k]) sharedTexList.push(sceneTex[k]); });
@@ -5730,6 +5789,7 @@
             c.classList.add("active");
             state.cars = Number(c.dataset.cars);
             applyLivery();
+            applyTimeLighting();
             updateTrainsTransform();
           });
         });
